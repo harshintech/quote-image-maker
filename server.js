@@ -1,108 +1,277 @@
 const express = require("express");
 const fs = require("fs");
 const path = require("path");
-const { exec } = require("child_process");
 require("dotenv").config();
-const postToInstagram = require("./utils/instagram");
-const postToFacebook = require("./utils/facebook");
 
-const cloudinary = require("./utils/cloudinary");
+const storage = require("./utils/storage");
+const publisher = require("./utils/publisher");
+const scheduler = require("./utils/scheduler");
+const quoteService = require("./utils/quoteService");
 
 const app = express();
+const PORT = process.env.PORT || 3000;
 
 app.use(express.json());
-app.use(express.static("frontend"));
+app.use(express.static(path.join(__dirname, "frontend")));
 
-const QUEUE_FILE = "quotes.json";
-
-// Create quotes.json if it doesn't exist
-if (!fs.existsSync(QUEUE_FILE)) {
-  fs.writeFileSync(QUEUE_FILE, "[]");
-}
-
-// Home page
+// Serve frontend
 app.get("/", (req, res) => {
   res.sendFile(path.join(__dirname, "frontend", "index.html"));
 });
 
 // ==========================
-// Generate Image
+// 1. Scheduler API
 // ==========================
-app.post("/generate", async (req, res) => {
-  const { quote } = req.body;
 
-  if (!quote || quote.trim() === "") {
-    return res.status(400).send("Quote required");
+// Get complete scheduler status & today's schedule
+app.get("/api/scheduler", (req, res) => {
+  try {
+    const status = scheduler.getDashboardStatus();
+    res.json({ success: true, data: status });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
   }
-
-  fs.writeFileSync("quotes.json", JSON.stringify([quote.trim()], null, 2));
-
-  exec("node generateImages.js", async (err, stdout, stderr) => {
-    console.log("STDOUT:");
-    console.log(stdout);
-
-    console.log("STDERR:");
-    console.log(stderr);
-    if (err) {
-      console.error(stderr);
-      return res.status(500).send(stderr);
-    }
-
-    const imagePath = path.join(__dirname, "reels", "reel.png");
-
-    try {
-      console.log("Image Path:", imagePath);
-      console.log("Exists:", fs.existsSync(imagePath));
-
-      if (fs.existsSync(imagePath)) {
-        console.log("Stats:", fs.statSync(imagePath));
-      }
-
-      const result = await cloudinary.uploader.upload(imagePath, {
-        folder: "instagram-quotes",
-      });
-
-      console.log("UPLOAD SUCCESS");
-      console.log(result);
-
-      await postToInstagram(result.secure_url, quote);
-
-      await postToFacebook(result.secure_url, quote);
-
-      await cloudinary.uploader.destroy(result.public_id);
-
-      if (fs.existsSync(imagePath)) {
-        fs.unlinkSync(imagePath);
-      }
-
-      fs.writeFileSync("quotes.json", "[]");
-
-      return res.json({
-        success: true,
-        imageUrl: result.secure_url,
-      });
-    } catch (err) {
-      console.log("========== FULL ERROR ==========");
-      console.log("Message:", err.message);
-      console.log("HTTP Code:", err.http_code);
-      console.log("Name:", err.name);
-      console.log("Stack:", err.stack);
-
-      if (err.response) {
-        console.log("Response:", err.response);
-      }
-
-      console.dir(err, { depth: null });
-
-      return res.status(500).json({
-        message: err.message,
-        http_code: err.http_code,
-        name: err.name,
-      });
-    }
-  });
 });
 
-app.listen(3000, () => {
-  console.log("🚀 Server running at http://localhost:3000");
+// Toggle scheduler active/paused state
+app.post("/api/scheduler/toggle", (req, res) => {
+  try {
+    const { active } = req.body;
+    const newState = scheduler.toggleActive(active);
+    res.json({ success: true, isActive: newState });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// ==========================
+// 2. Manual Publishing API
+// ==========================
+
+// Button A: Publish My Own Quote
+app.post("/api/publish/user-quote", async (req, res) => {
+  try {
+    const { quote } = req.body;
+    if (!quote || !quote.trim()) {
+      return res.status(400).json({ success: false, error: "Please enter a quote before publishing." });
+    }
+
+    const post = await publisher.publishUserQuote(quote);
+    res.json({ success: true, post });
+  } catch (err) {
+    res.status(500).json({
+      success: false,
+      error: err.message,
+      fbDetails: err.fbDetails || null,
+    });
+  }
+});
+
+// Button B: Generate & Publish Quote
+app.post("/api/publish/generate-quote", async (req, res) => {
+  try {
+    const { theme } = req.body;
+    const post = await publisher.generateAndPublishQuote(theme || null);
+    res.json({ success: true, post });
+  } catch (err) {
+    res.status(500).json({
+      success: false,
+      error: err.message,
+      fbDetails: err.fbDetails || null,
+    });
+  }
+});
+
+// ==========================
+// 3. Post History API
+// ==========================
+
+// List posts with filtering & stats
+app.get("/api/posts", (req, res) => {
+  try {
+    const { status, date, limit = 50, page = 1 } = req.query;
+    let posts = storage.getAllPosts();
+
+    // Filter by status
+    if (status && status !== "all") {
+      posts = posts.filter((p) => p.status === status);
+    }
+
+    // Filter by date (YYYY-MM-DD)
+    if (date) {
+      posts = posts.filter((p) => {
+        const pDate = (p.publishedAt || p.createdAt || "").substring(0, 10);
+        return pDate === date;
+      });
+    }
+
+    // Stats summary across all posts
+    const all = storage.getAllPosts();
+    const stats = {
+      total: all.length,
+      published: all.filter((p) => p.status === "published").length,
+      failed: all.filter((p) => p.status === "failed").length,
+      processing: all.filter((p) => p.status === "processing").length,
+      scheduled: all.filter((p) => p.status === "scheduled").length,
+    };
+
+    // Pagination
+    const pageNum = parseInt(page, 10) || 1;
+    const limitNum = parseInt(limit, 10) || 50;
+    const startIndex = (pageNum - 1) * limitNum;
+    const paginatedPosts = posts.slice(startIndex, startIndex + limitNum);
+
+    res.json({
+      success: true,
+      posts: paginatedPosts,
+      total: posts.length,
+      stats,
+      page: pageNum,
+      totalPages: Math.ceil(posts.length / limitNum),
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// Retry a failed post
+app.post("/api/posts/:id/retry", async (req, res) => {
+  try {
+    const { id } = req.params;
+    const post = await publisher.retryPost(id);
+    res.json({ success: true, post });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// ==========================
+// 4. Quotes & Themes API
+// ==========================
+
+// Get available themes
+app.get("/api/themes", (req, res) => {
+  res.json({ success: true, themes: quoteService.THEMES });
+});
+
+// Get quotes audit trail
+app.get("/api/quotes", (req, res) => {
+  try {
+    const { status, limit = 50 } = req.query;
+    let quotes = storage.getAllQuotes();
+
+    if (status && status !== "all") {
+      quotes = quotes.filter((q) => q.status === status);
+    }
+
+    // Exclude full float embedding vector to keep payload lightweight
+    const sanitized = quotes.slice(-parseInt(limit, 10)).map((q) => ({
+      id: q.id,
+      text: q.text,
+      theme: q.theme,
+      source: q.source,
+      status: q.status,
+      similarityScore: q.similarityScore,
+      rejectionReason: q.rejectionReason,
+      matchedQuoteId: q.matchedQuoteId,
+      createdAt: q.createdAt,
+    })).reverse();
+
+    res.json({ success: true, quotes: sanitized, total: quotes.length });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// Test quote duplicate check endpoint
+app.post("/api/quotes/check-duplicate", async (req, res) => {
+  try {
+    const { quote } = req.body;
+    if (!quote) return res.status(400).json({ success: false, error: "Quote text required" });
+    const result = await quoteService.checkUniqueness(quote);
+    res.json({ success: true, result });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// Facebook Page Connection Test
+app.get("/api/status/facebook", async (req, res) => {
+  try {
+    const axios = require("axios");
+    const pageId = process.env.FACEBOOK_PAGE_ID;
+    const token = process.env.FACEBOOK_PAGE_ACCESS_TOKEN;
+
+    if (!pageId || !token) {
+      return res.status(400).json({ success: false, error: "Missing Facebook credentials" });
+    }
+
+    const fbRes = await axios.get(
+      `https://graph.facebook.com/v23.0/${pageId}?fields=id,name,fan_count,verification_status&access_token=${token}`
+    );
+
+    res.json({
+      success: true,
+      connected: true,
+      page: fbRes.data,
+    });
+  } catch (err) {
+    res.status(500).json({
+      success: false,
+      connected: false,
+      error: err.response && err.response.data ? err.response.data.error.message : err.message,
+    });
+  }
+});
+
+// ==========================
+// 5. Backward Compatible Routes
+// ==========================
+
+// Legacy /generate route
+app.post("/generate", async (req, res) => {
+  try {
+    const { quote } = req.body;
+    if (!quote || !quote.trim()) {
+      return res.status(400).send("Quote required");
+    }
+
+    const post = await publisher.publishUserQuote(quote);
+    return res.json({
+      success: true,
+      imageUrl: post.imageUrl,
+      facebookPostId: post.facebookPostId,
+    });
+  } catch (err) {
+    return res.status(500).json({
+      message: err.message,
+      success: false,
+    });
+  }
+});
+
+// Legacy /add-quote route
+app.post("/add-quote", (req, res) => {
+  const { quote } = req.body;
+  if (!quote || !quote.trim()) {
+    return res.status(400).json({ message: "Quote is empty" });
+  }
+
+  storage.addQuote({
+    text: quote.trim(),
+    theme: "User Written",
+    source: "user_written",
+    status: "accepted",
+  });
+
+  res.json({ message: "Quote added successfully ✅" });
+});
+
+// Start background daily scheduler
+scheduler.startScheduler();
+
+// Start express server
+app.listen(PORT, () => {
+  console.log(`🚀 Everytime Winning Automation Server running at http://localhost:${PORT}`);
+  console.log(`📅 Scheduler initialized with 5 daily slots (IST - Asia/Kolkata)`);
 });

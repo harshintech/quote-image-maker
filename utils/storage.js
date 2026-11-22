@@ -1,0 +1,227 @@
+const fs = require("fs");
+const path = require("path");
+
+const STORAGE_DIR = path.join(__dirname, "..", "storage");
+const QUOTES_FILE = path.join(STORAGE_DIR, "quotes.json");
+const POSTS_FILE = path.join(STORAGE_DIR, "posts.json");
+const SCHEDULER_FILE = path.join(STORAGE_DIR, "scheduler.json");
+
+// Ensure storage directory exists
+if (!fs.existsSync(STORAGE_DIR)) {
+  fs.mkdirSync(STORAGE_DIR, { recursive: true });
+}
+
+// Helper: atomic JSON write to prevent corrupt files on restart
+function atomicWriteJson(filePath, data) {
+  const tempPath = `${filePath}.${Date.now()}.${Math.random().toString(36).substring(2)}.tmp`;
+  fs.writeFileSync(tempPath, JSON.stringify(data, null, 2), "utf8");
+  try {
+    fs.renameSync(tempPath, filePath);
+  } catch (err) {
+    // Fallback for Windows if rename fails due to lock
+    fs.writeFileSync(filePath, JSON.stringify(data, null, 2), "utf8");
+    if (fs.existsSync(tempPath)) {
+      try { fs.unlinkSync(tempPath); } catch (_) {}
+    }
+  }
+}
+
+function readJsonFile(filePath, defaultValue) {
+  try {
+    if (!fs.existsSync(filePath)) {
+      atomicWriteJson(filePath, defaultValue);
+      return defaultValue;
+    }
+    const raw = fs.readFileSync(filePath, "utf8");
+    return JSON.parse(raw);
+  } catch (err) {
+    console.error(`Error reading ${filePath}:`, err.message);
+    return defaultValue;
+  }
+}
+
+// ==========================
+// Quotes Store
+// ==========================
+function getAllQuotes() {
+  return readJsonFile(QUOTES_FILE, []);
+}
+
+function getAcceptedQuotes() {
+  const all = getAllQuotes();
+  return all.filter((q) => q.status === "accepted" || q.status === "published");
+}
+
+function addQuote(quoteData) {
+  const quotes = getAllQuotes();
+  const newQuote = {
+    id: quoteData.id || `quote_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+    text: quoteData.text.trim(),
+    normalizedText: normalizeQuote(quoteData.text),
+    theme: quoteData.theme || "Philosophy and wisdom",
+    source: quoteData.source || "automatic", // 'automatic' | 'manual_ai' | 'user_written'
+    status: quoteData.status || "accepted", // 'accepted' | 'rejected_duplicate' | 'published'
+    similarityScore: quoteData.similarityScore !== undefined ? quoteData.similarityScore : null,
+    rejectionReason: quoteData.rejectionReason || null,
+    matchedQuoteId: quoteData.matchedQuoteId || null,
+    embedding: quoteData.embedding || null,
+    createdAt: quoteData.createdAt || new Date().toISOString(),
+  };
+
+  quotes.push(newQuote);
+  atomicWriteJson(QUOTES_FILE, quotes);
+  return newQuote;
+}
+
+function updateQuote(id, updates) {
+  const quotes = getAllQuotes();
+  const idx = quotes.findIndex((q) => q.id === id);
+  if (idx !== -1) {
+    quotes[idx] = { ...quotes[idx], ...updates, updatedAt: new Date().toISOString() };
+    atomicWriteJson(QUOTES_FILE, quotes);
+    return quotes[idx];
+  }
+  return null;
+}
+
+// Normalize quote for text comparison
+function normalizeQuote(text) {
+  return text
+    .toLowerCase()
+    .replace(/[^\w\s]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+// ==========================
+// Posts Store (Publishing History)
+// ==========================
+function getAllPosts() {
+  return readJsonFile(POSTS_FILE, []);
+}
+
+function getPostById(id) {
+  const posts = getAllPosts();
+  return posts.find((p) => p.id === id) || null;
+}
+
+function addPost(postData) {
+  const posts = getAllPosts();
+  const newPost = {
+    id: postData.id || `post_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+    quoteId: postData.quoteId || null,
+    quoteText: postData.quoteText,
+    imageUrl: postData.imageUrl || null,
+    cloudinaryPublicId: postData.cloudinaryPublicId || null,
+    source: postData.source || "automatic", // 'automatic' | 'manual_ai' | 'user_written'
+    status: postData.status || "processing", // 'scheduled' | 'processing' | 'published' | 'failed' | 'cancelled'
+    scheduledSlot: postData.scheduledSlot || null,
+    scheduledTime: postData.scheduledTime || null,
+    publishedAt: postData.publishedAt || null,
+    facebookPostId: postData.facebookPostId || null,
+    errorMessage: postData.errorMessage || null,
+    retryCount: postData.retryCount || 0,
+    createdAt: postData.createdAt || new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+
+  posts.unshift(newPost); // Newest first
+  atomicWriteJson(POSTS_FILE, posts);
+  return newPost;
+}
+
+function updatePost(id, updates) {
+  const posts = getAllPosts();
+  const idx = posts.findIndex((p) => p.id === id);
+  if (idx !== -1) {
+    posts[idx] = {
+      ...posts[idx],
+      ...updates,
+      updatedAt: new Date().toISOString(),
+    };
+    atomicWriteJson(POSTS_FILE, posts);
+    return posts[idx];
+  }
+  return null;
+}
+
+// Clean up any stale "processing" posts after a server crash/reboot
+function recoverStaleProcessingPosts() {
+  const posts = getAllPosts();
+  let changed = false;
+  posts.forEach((p) => {
+    if (p.status === "processing") {
+      p.status = "failed";
+      p.errorMessage = "Interrupted by server reboot or sudden termination.";
+      p.updatedAt = new Date().toISOString();
+      changed = true;
+    }
+  });
+  if (changed) {
+    atomicWriteJson(POSTS_FILE, posts);
+  }
+}
+
+// ==========================
+// Scheduler Store
+// ==========================
+const DEFAULT_SCHEDULER_STATE = {
+  isActive: true,
+  timezone: "Asia/Kolkata",
+  scheduleTimes: ["09:30", "11:30", "15:00", "17:50", "20:00"],
+  slots: {}, // e.g. "2026-11-22_09:30": { id, date, time, status, postId, error, updatedAt }
+  lastSuccessPostId: null,
+  lastFailPostId: null,
+  lastCheckTime: null,
+};
+
+function getSchedulerState() {
+  const state = readJsonFile(SCHEDULER_FILE, DEFAULT_SCHEDULER_STATE);
+  // Merge defaults in case new fields were added
+  return { ...DEFAULT_SCHEDULER_STATE, ...state };
+}
+
+function updateSchedulerState(updates) {
+  const current = getSchedulerState();
+  const updated = { ...current, ...updates };
+  atomicWriteJson(SCHEDULER_FILE, updated);
+  return updated;
+}
+
+function getSlot(slotId) {
+  const state = getSchedulerState();
+  return state.slots[slotId] || null;
+}
+
+function setSlot(slotId, slotData) {
+  const state = getSchedulerState();
+  state.slots[slotId] = {
+    ...state.slots[slotId],
+    ...slotData,
+    updatedAt: new Date().toISOString(),
+  };
+  atomicWriteJson(SCHEDULER_FILE, state);
+  return state.slots[slotId];
+}
+
+module.exports = {
+  // Quotes
+  getAllQuotes,
+  getAcceptedQuotes,
+  addQuote,
+  updateQuote,
+  normalizeQuote,
+
+  // Posts
+  getAllPosts,
+  getPostById,
+  addPost,
+  updatePost,
+  recoverStaleProcessingPosts,
+
+  // Scheduler
+  getSchedulerState,
+  updateSchedulerState,
+  getSlot,
+  setSlot,
+};

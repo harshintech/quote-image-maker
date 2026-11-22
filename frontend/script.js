@@ -1,64 +1,666 @@
-async function addQuote() {
-  const quote = document.getElementById("quote").value.trim();
+/**
+ * Everytime Winning - Frontend Application Logic
+ * Mobile-First Responsive Client
+ */
 
-  if (!quote) {
-    document.getElementById("status").innerText = "Please enter a quote.";
-    return;
+// State
+let currentFilterStatus = "all";
+let isSubmitting = false;
+
+// ==========================================================================
+// Initialization
+// ==========================================================================
+document.addEventListener("DOMContentLoaded", () => {
+  startISTClock();
+  checkFacebookConnection();
+  loadSchedulerStatus();
+  loadPosts();
+
+  // Refresh scheduler & posts periodically (every 15s)
+  setInterval(() => {
+    loadSchedulerStatus(true);
+  }, 15000);
+});
+
+// ==========================================================================
+// Live IST Clock (Asia/Kolkata)
+// ==========================================================================
+function startISTClock() {
+  function update() {
+    try {
+      const now = new Date();
+      const istTime = now.toLocaleTimeString("en-IN", {
+        timeZone: "Asia/Kolkata",
+        hour12: true,
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      });
+      const el = document.getElementById("istClock");
+      if (el) el.innerText = `${istTime} IST`;
+    } catch (_) { }
   }
-
-  const res = await fetch("/add-quote", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ quote }),
-  });
-
-  const data = await res.json();
-
-  document.getElementById("status").innerText = data.message;
+  update();
+  setInterval(update, 1000);
 }
-async function generate() {
-  const quote = document.getElementById("quote").value.trim();
 
-  if (!quote) {
-    alert("Enter a quote");
-    return;
-  }
-
-  const button = document.getElementById("generateBtn");
-  button.disabled = true;
-  button.innerText = "Generating...";
-  document.getElementById("status").innerText = "Uploading...";
+// ==========================================================================
+// Facebook Connection Status
+// ==========================================================================
+async function checkFacebookConnection() {
+  const dot = document.getElementById("fbStatusDot");
+  const text = document.getElementById("fbStatusText");
 
   try {
-    const response = await fetch("/generate", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        quote,
-      }),
-    });
+    const res = await fetch("/api/status/facebook");
+    const data = await res.json();
 
-    if (!response.ok) {
-      throw new Error("Generation failed");
+    if (data.success && data.connected) {
+      dot.className = "status-indicator live";
+      text.innerText = `Connected (${data.page.name || "Everytime Winning"})`;
+    } else {
+      dot.className = "status-indicator error";
+      text.innerText = "Facebook Disconnected";
+    }
+  } catch (err) {
+    dot.className = "status-indicator error";
+    text.innerText = "Connection Check Failed";
+  }
+}
+
+// ==========================================================================
+// Scheduler Dashboard
+// ==========================================================================
+async function loadSchedulerStatus(silent = false) {
+  try {
+    const res = await fetch("/api/scheduler");
+    const json = await res.json();
+
+    if (!json.success || !json.data) return;
+
+    const data = json.data;
+
+    // Toggle button and checkbox
+    const toggleBtn = document.getElementById("schedulerToggleBtn");
+    const toggleText = document.getElementById("schedulerPillText");
+    const checkbox = document.getElementById("schedulerCheckbox");
+    const activeText = document.getElementById("statSchedulerActiveText");
+
+    if (data.isActive) {
+      toggleBtn.className = "scheduler-pill active";
+      toggleText.innerText = "Scheduler Active";
+      if (checkbox) checkbox.checked = true;
+      if (activeText) {
+        activeText.innerText = "Active";
+        activeText.style.color = "var(--accent-green)";
+      }
+    } else {
+      toggleBtn.className = "scheduler-pill paused";
+      toggleText.innerText = "Scheduler Paused";
+      if (checkbox) checkbox.checked = false;
+      if (activeText) {
+        activeText.innerText = "Paused";
+        activeText.style.color = "var(--accent-amber)";
+      }
     }
 
-    const data = await response.json();
+    // Metrics
+    document.getElementById("statTodayPublished").innerText = data.todayPublishedCount;
+    document.getElementById("statRemainingSlots").innerText = `${data.remainingCount} slots remaining`;
 
-    console.log(data.imageUrl);
+    const progressPct = Math.round((data.todayPublishedCount / (data.totalDailySlots || 5)) * 100);
+    document.getElementById("todayProgressBar").style.width = `${progressPct}%`;
 
-    document.getElementById("status").innerText =
-      "Uploaded successfully!";
+    // Next Slot
+    if (data.nextSlot) {
+      document.getElementById("statNextSlotTime").innerText = data.nextSlot.label;
+      if (data.nextSlot.minutesRemaining > 0) {
+        const hrs = Math.floor(data.nextSlot.minutesRemaining / 60);
+        const mins = data.nextSlot.minutesRemaining % 60;
+        const countdownStr = hrs > 0 ? `in ${hrs}h ${mins}m` : `in ${mins} minutes`;
+        document.getElementById("statNextSlotCountdown").innerText = countdownStr;
+      } else {
+        document.getElementById("statNextSlotCountdown").innerText = "Due now";
+      }
+    }
 
-    document.getElementById("quote").value = "";
+    // Slots Grid
+    renderSlotsGrid(data.todaySchedule);
+
+    // Last Run Summaries
+    const successCard = document.getElementById("lastSuccessSummary");
+    if (data.lastSuccessfulPost) {
+      const p = data.lastSuccessfulPost;
+      const timeStr = p.publishedAt
+        ? new Date(p.publishedAt).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true })
+        : "";
+      successCard.innerHTML = `<strong>${timeStr} IST:</strong> "${escapeHtml(p.quoteText)}"`;
+    } else {
+      successCard.innerText = "None recorded yet today";
+    }
+
+    const failCard = document.getElementById("lastFailSummary");
+    if (data.lastFailedPost) {
+      const p = data.lastFailedPost;
+      failCard.innerHTML = `<span style="color:#f87171;">${escapeHtml(p.errorMessage || "Unknown error")}</span>`;
+    } else {
+      failCard.innerText = "None — system running smoothly";
+    }
   } catch (err) {
-    alert("Generation failed");
-    document.getElementById("status").innerText = "Something went wrong.";
-  } finally {
-    button.disabled = false;
-    button.innerText = "Generate Photos";
+    if (!silent) console.error("Error loading scheduler status:", err);
   }
+}
+
+function renderSlotsGrid(schedule) {
+  const container = document.getElementById("slotsGrid");
+  if (!container || !schedule) return;
+
+  container.innerHTML = schedule
+    .map((slot) => {
+      let badgeClass = "badge-scheduled";
+      let statusLabel = "Scheduled";
+
+      if (slot.status === "published") {
+        badgeClass = "badge-published";
+        statusLabel = "Published";
+      } else if (slot.status === "processing") {
+        badgeClass = "badge-processing";
+        statusLabel = "Publishing ⏳";
+      } else if (slot.status === "failed") {
+        badgeClass = "badge-failed";
+        statusLabel = "Failed ⚠️";
+      } else if (slot.status === "missed") {
+        badgeClass = "badge-missed";
+        statusLabel = "Past Window";
+      }
+
+      return `
+        <div class="slot-card status-${slot.status}">
+          <span class="slot-time">${slot.label}</span>
+          <span class="slot-badge ${badgeClass}">${statusLabel}</span>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+async function toggleScheduler(forcedState) {
+  try {
+    const payload = {};
+    if (typeof forcedState === "boolean") {
+      payload.active = forcedState;
+    }
+
+    const res = await fetch("/api/scheduler/toggle", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+
+    if (data.success) {
+      showToast(
+        data.isActive ? "Scheduler Activated ✅" : "Scheduler Paused ⏸️",
+        "info"
+      );
+      loadSchedulerStatus();
+    }
+  } catch (err) {
+    showToast("Failed to toggle scheduler.", "error");
+  }
+}
+
+// ==========================================================================
+// Button A: Publish My Quote
+// ==========================================================================
+function updateUserQuoteCount() {
+  const text = document.getElementById("userQuoteInput").value;
+  document.getElementById("userQuoteCount").innerText = text.length;
+}
+
+async function publishOwnQuote() {
+  if (isSubmitting) return;
+
+  const input = document.getElementById("userQuoteInput");
+  const quote = input.value.trim();
+
+  if (!quote) {
+    showToast("Please enter a quote before publishing.", "error");
+    input.focus();
+    return;
+  }
+
+  const btn = document.getElementById("btnPublishOwn");
+  const originalText = btn.innerHTML;
+
+  isSubmitting = true;
+  btn.disabled = true;
+  btn.innerHTML = `<span class="spinner-small"></span> Publishing to Facebook...`;
+
+  try {
+    const res = await fetch("/api/publish/user-quote", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ quote }),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok || !data.success) {
+      throw new Error(data.error || "Failed to publish quote.");
+    }
+
+    showToast("Quote published to Facebook successfully! 🎉", "success");
+    input.value = "";
+    updateUserQuoteCount();
+
+    // Reload history & scheduler
+    loadPosts();
+    loadSchedulerStatus();
+  } catch (err) {
+    showToast(err.message, "error", 6000);
+  } finally {
+    isSubmitting = false;
+    btn.disabled = false;
+    btn.innerHTML = originalText;
+  }
+}
+
+// ==========================================================================
+// Button B: Generate & Publish Quote
+// ==========================================================================
+async function generateAndPublishAIQuote() {
+  if (isSubmitting) return;
+
+  const btn = document.getElementById("btnGeneratePublish");
+  const themeSelect = document.getElementById("themeSelect");
+  const selectedTheme = themeSelect.value;
+  const progressBox = document.getElementById("aiProgressInfo");
+  const progressText = document.getElementById("aiProgressText");
+
+  const originalText = btn.innerHTML;
+
+  isSubmitting = true;
+  btn.disabled = true;
+  progressBox.style.display = "flex";
+  progressText.innerText = "1/4 Generating unique philosophical quote...";
+
+  // Simulated progress steps for better user feedback
+  const stepTimer1 = setTimeout(() => {
+    progressText.innerText = "2/4 Verifying semantic uniqueness & anti-duplicate check...";
+  }, 2200);
+
+  const stepTimer2 = setTimeout(() => {
+    progressText.innerText = "3/4 Rendering dark canvas image & uploading to Cloudinary...";
+  }, 4500);
+
+  const stepTimer3 = setTimeout(() => {
+    progressText.innerText = "4/4 Publishing to Facebook Page 'Everytime Winning'...";
+  }, 7500);
+
+  try {
+    const res = await fetch("/api/publish/generate-quote", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ theme: selectedTheme || null }),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok || !data.success) {
+      throw new Error(data.error || "Failed to generate & publish quote.");
+    }
+
+    showToast("AI Quote published to Facebook successfully! 🎉", "success");
+
+    // Reload history & scheduler
+    loadPosts();
+    loadSchedulerStatus();
+  } catch (err) {
+    showToast(err.message, "error", 7000);
+  } finally {
+    clearTimeout(stepTimer1);
+    clearTimeout(stepTimer2);
+    clearTimeout(stepTimer3);
+
+    progressBox.style.display = "none";
+    isSubmitting = false;
+    btn.disabled = false;
+    btn.innerHTML = originalText;
+  }
+}
+
+// ==========================================================================
+// Section 3: Post History
+// ==========================================================================
+function setFilterStatus(status) {
+  currentFilterStatus = status;
+
+  document.querySelectorAll(".chip").forEach((chip) => {
+    if (chip.getAttribute("data-status") === status) {
+      chip.classList.add("active");
+    } else {
+      chip.classList.remove("active");
+    }
+  });
+
+  loadPosts();
+}
+
+function resetFilters() {
+  currentFilterStatus = "all";
+  document.getElementById("historyDateFilter").value = "";
+  setFilterStatus("all");
+}
+
+async function loadPosts() {
+  const feed = document.getElementById("postsFeed");
+  const dateVal = document.getElementById("historyDateFilter").value;
+
+  try {
+    let url = `/api/posts?status=${encodeURIComponent(currentFilterStatus)}`;
+    if (dateVal) url += `&date=${encodeURIComponent(dateVal)}`;
+
+    const res = await fetch(url);
+    const json = await res.json();
+
+    if (!json.success) return;
+
+    // Update filter counts
+    if (json.stats) {
+      document.getElementById("countAll").innerText = json.stats.total || 0;
+      document.getElementById("countPublished").innerText = json.stats.published || 0;
+      document.getElementById("countFailed").innerText = json.stats.failed || 0;
+      document.getElementById("countProcessing").innerText = json.stats.processing || 0;
+      document.getElementById("countScheduled").innerText = json.stats.scheduled || 0;
+    }
+
+    const posts = json.posts || [];
+
+    if (posts.length === 0) {
+      feed.innerHTML = `
+        <div class="empty-state">
+          <p>No posts found matching the selected filter.</p>
+        </div>
+      `;
+      return;
+    }
+
+    feed.innerHTML = posts.map(renderPostCard).join("");
+  } catch (err) {
+    console.error("Error loading posts:", err);
+    feed.innerHTML = `
+      <div class="empty-state">
+        <p style="color:#f87171;">Failed to load post history.</p>
+      </div>
+    `;
+  }
+}
+
+function renderPostCard(post) {
+  // Source label
+  let sourceLabel = "Schedule";
+  if (post.source === "user_written") sourceLabel = "My Own Quote";
+  else if (post.source === "manual_ai") sourceLabel = "Manual AI";
+  else if (post.source === "automatic") sourceLabel = "Automatic Daily";
+
+  // Status badge
+  let statusBadgeClass = "badge-scheduled";
+  let statusText = "Scheduled";
+
+  if (post.status === "published") {
+    statusBadgeClass = "badge-published";
+    statusText = "Published";
+  } else if (post.status === "processing") {
+    statusBadgeClass = "badge-processing";
+    statusText = "Processing...";
+  } else if (post.status === "failed") {
+    statusBadgeClass = "badge-failed";
+    statusText = "Failed";
+  }
+
+  // IST Date Formatting
+  const timeRaw = post.publishedAt || post.createdAt;
+  const timeIST = timeRaw
+    ? new Date(timeRaw).toLocaleString("en-IN", {
+      timeZone: "Asia/Kolkata",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    })
+    : "—";
+
+  // Cloudinary image thumbnail or placeholder
+  const hasImage = Boolean(post.imageUrl);
+  const imageTag = hasImage
+    ? `<img src="${post.imageUrl}" alt="Quote" class="post-card-thumb" loading="lazy" />`
+    : `<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#71717a;font-size:12px;">No Image</div>`;
+
+  const safeQuoteAttr = escapeHtml(post.quoteText).replace(/"/g, "&quot;");
+
+  return `
+    <div class="post-card" id="post-${post.id}">
+      <div class="post-card-thumb-wrapper" onclick="openImageModal('${post.imageUrl || ""}', '${safeQuoteAttr}')">
+        ${imageTag}
+        ${hasImage ? `<span class="thumb-zoom-icon">🔍</span>` : ""}
+      </div>
+
+      <div class="post-card-content">
+        <div>
+          <div class="post-card-header">
+            <span class="slot-badge ${statusBadgeClass}">${statusText}</span>
+            <span class="badge-source">${sourceLabel}</span>
+          </div>
+
+          <p class="post-quote-text">${escapeHtml(post.quoteText)}</p>
+        </div>
+
+        <div>
+          <div class="post-card-meta">
+            <div class="meta-row">
+              <span class="meta-key">Time (IST):</span>
+              <span class="meta-val">${timeIST}</span>
+            </div>
+
+            ${post.scheduledTime
+      ? `
+              <div class="meta-row">
+                <span class="meta-key">Scheduled:</span>
+                <span class="meta-val">${escapeHtml(post.scheduledTime)}</span>
+              </div>
+            `
+      : ""
+    }
+
+            ${post.facebookPostId
+      ? `
+              <div class="meta-row">
+                <span class="meta-key">Facebook:</span>
+                <span class="meta-val">
+                  <a href="https://facebook.com/${post.facebookPostId}" target="_blank" rel="noopener" class="fb-link">
+                    Post #${post.facebookPostId.split("_").pop()} ↗
+                  </a>
+                </span>
+              </div>
+            `
+      : ""
+    }
+          </div>
+
+          ${post.status === "failed" && post.errorMessage
+      ? `
+            <div class="post-error-banner">
+              ⚠️ ${escapeHtml(post.errorMessage)}
+            </div>
+            <div class="post-card-actions">
+              <button class="btn btn-secondary btn-sm" onclick="retryFailedPost('${post.id}')">
+                Retry Post
+              </button>
+            </div>
+          `
+      : ""
+    }
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+async function retryFailedPost(postId) {
+  if (isSubmitting) return;
+
+  const card = document.getElementById(`post-${postId}`);
+  const retryBtn = card ? card.querySelector("button") : null;
+
+  if (retryBtn) {
+    retryBtn.disabled = true;
+    retryBtn.innerText = "Retrying...";
+  }
+
+  isSubmitting = true;
+
+  try {
+    const res = await fetch(`/api/posts/${postId}/retry`, { method: "POST" });
+    const data = await res.json();
+
+    if (!res.ok || !data.success) {
+      throw new Error(data.error || "Retry failed.");
+    }
+
+    showToast("Post retried and published successfully! 🎉", "success");
+    loadPosts();
+    loadSchedulerStatus();
+  } catch (err) {
+    showToast(err.message, "error", 6000);
+    if (retryBtn) {
+      retryBtn.disabled = false;
+      retryBtn.innerText = "Retry Post";
+    }
+  } finally {
+    isSubmitting = false;
+  }
+}
+
+// ==========================================================================
+// Section 4: Audit Drawer
+// ==========================================================================
+let auditLoaded = false;
+
+async function toggleAuditDrawer() {
+  const drawer = document.getElementById("auditDrawer");
+  const label = document.getElementById("auditToggleLabel");
+
+  if (drawer.style.display === "none") {
+    drawer.style.display = "block";
+    label.innerText = "Hide Audit Trail";
+    if (!auditLoaded) loadAuditLogs();
+  } else {
+    drawer.style.display = "none";
+    label.innerText = "View Audit Trail";
+  }
+}
+
+async function loadAuditLogs() {
+  const list = document.getElementById("auditList");
+
+  try {
+    const res = await fetch("/api/quotes?limit=30");
+    const json = await res.json();
+
+    if (!json.success || !json.quotes || json.quotes.length === 0) {
+      list.innerHTML = `<div class="empty-state">No quotes logged yet.</div>`;
+      return;
+    }
+
+    auditLoaded = true;
+    list.innerHTML = json.quotes
+      .map((q) => {
+        const isRejected = q.status === "rejected_duplicate";
+        const dateStr = q.createdAt
+          ? new Date(q.createdAt).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" })
+          : "";
+
+        return `
+        <div class="audit-item ${isRejected ? "rejected" : "accepted"}">
+          <div class="audit-header">
+            <span style="font-weight:600;color:${isRejected ? "#f87171" : "#34d399"};">
+              ${isRejected ? "❌ REJECTED (Duplicate)" : "✅ ACCEPTED (Unique)"}
+            </span>
+            <span style="color:#71717a;">${dateStr} IST • ${escapeHtml(q.theme)}</span>
+          </div>
+          <div style="font-style:italic;">"${escapeHtml(q.text)}"</div>
+          ${isRejected && q.rejectionReason
+            ? `<div class="audit-reason">Reason: ${escapeHtml(q.rejectionReason)}</div>`
+            : ""
+          }
+        </div>
+      `;
+      })
+      .join("");
+  } catch (err) {
+    list.innerHTML = `<div class="empty-state" style="color:#f87171;">Failed to load audit trail.</div>`;
+  }
+}
+
+// ==========================================================================
+// Lightbox Modal
+// ==========================================================================
+function openImageModal(url, caption) {
+  if (!url) return;
+  const modal = document.getElementById("imageModal");
+  const modalImg = document.getElementById("modalImage");
+  const modalCap = document.getElementById("modalCaption");
+  const modalLink = document.getElementById("modalExternalLink");
+
+  modalImg.src = url;
+  modalCap.innerText = caption ? `"${caption}"` : "";
+  modalLink.href = url;
+  modal.classList.add("active");
+}
+
+function closeImageModal() {
+  document.getElementById("imageModal").classList.remove("active");
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") closeImageModal();
+});
+
+// ==========================================================================
+// Toast Notifications
+// ==========================================================================
+function showToast(message, type = "info", duration = 4000) {
+  const container = document.getElementById("toastContainer");
+  if (!container) return;
+
+  const toast = document.createElement("div");
+  toast.className = `toast ${type}`;
+
+  const icon = type === "success" ? "✅" : type === "error" ? "❌" : "ℹ️";
+  toast.innerHTML = `<span>${icon}</span> <span>${escapeHtml(message)}</span>`;
+
+  container.appendChild(toast);
+
+  setTimeout(() => {
+    toast.style.opacity = "0";
+    toast.style.transform = "translateY(-10px)";
+    toast.style.transition = "all 0.25s ease";
+    setTimeout(() => toast.remove(), 250);
+  }, duration);
+}
+
+// ==========================================================================
+// Utilities
+// ==========================================================================
+function escapeHtml(str) {
+  if (!str) return "";
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
 }

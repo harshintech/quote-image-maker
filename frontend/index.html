@@ -1,129 +1,265 @@
-<!doctype html>
-<html>
-  <head>
-    <title>Reel Generator</title>
-
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-
-    <style>
-      * {
-        margin: 0;
-        padding: 0;
-        box-sizing: border-box;
-      }
-
-      body {
-        min-height: 100vh;
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        font-family: Arial, Helvetica, sans-serif;
-        background: #000;
-        color: #fff;
-        padding: 20px;
-      }
-
-      .container {
-        width: 100%;
-        max-width: 420px;
-        padding: 30px;
-        background: #111;
-        border: 1px solid #333;
-        border-radius: 12px;
-        box-shadow: 0 8px 25px rgba(255, 255, 255, 0.05);
-        text-align: center;
-      }
-
-      h2 {
-        margin-bottom: 20px;
-        font-size: 24px;
-        font-weight: 600;
-        color: #fff;
-      }
-
-      textarea {
-        width: 100%;
-        height: 120px;
-        padding: 16px;
-        border: none;
-        outline: none;
-        resize: none;
-        font-size: 15px;
-        border-radius: 10px;
-        background: #0a0a0a;
-        color: #ffffff;
-        transition: background 0.2s;
-      }
-
-      textarea:focus {
-        background: #080808;
-      }
-
-      textarea::placeholder {
-        color: #6b7280;
-      }
-
-      .buttons {
-        margin-top: 20px;
-      }
-
-      button {
-        width: 100%;
-        padding: 14px;
-        border: none;
-        border-radius: 10px;
-        background: #fff;
-        color: #000;
-        font-size: 15px;
-        font-weight: 600;
-        cursor: pointer;
-        transition: 0.2s;
-      }
-
-      button:hover {
-        background: #e5e5e5;
-      }
-
-      button:active {
-        transform: scale(0.98);
-      }
-
-      #status {
-        margin-top: 16px;
-        font-size: 14px;
-        color: #bbb;
-      }
-
-      button:disabled {
-        opacity: 0.7;
-        cursor: not-allowed;
-      }
-
-      @media (max-width: 500px) {
-        .container {
-          padding: 22px;
-        }
-
-        h2 {
-          font-size: 22px;
-        }
-      }
-    </style>
-  </head>
-
-  <body>
-    <div class="container">
-      <h2>Insta Auto</h2>
-
-      <textarea id="quote" placeholder="Write your quote here..."></textarea>
-
-      <div class="buttons">
-        <button id="generateBtn" onclick="generate()">Generate Photos</button>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Everytime Winning — Automated Quote Publisher</title>
+  
+  <!-- Google Font: Manrope (All Weights 300 to 800) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <link rel="stylesheet" href="style.css?v=7.0" />
+</head>
+<body>
+  <!-- Fixed Top Header -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand-group">
+        <div class="logo-mark">EW</div>
+        <div class="brand-info">
+          <h1 class="brand-title">Everytime Winning</h1>
+          <div class="brand-meta">
+            <span class="status-indicator live" id="fbStatusDot"></span>
+            <span class="meta-text" id="fbStatusText">Connected (Everytime Winning)</span>
+          </div>
+        </div>
       </div>
 
-      <p id="status"></p>
+      <div class="header-controls">
+        <div class="clock-badge" title="Current Indian Standard Time (Asia/Kolkata)">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#9e9ea8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+            <circle cx="12" cy="12" r="10"></circle>
+            <polyline points="12 6 12 12 16 14"></polyline>
+          </svg>
+          <span id="istClock">--:--:-- IST</span>
+        </div>
+        <button class="scheduler-pill active" id="schedulerToggleBtn" onclick="toggleScheduler()">
+          <span class="pulse-dot"></span>
+          <span id="schedulerPillText">Scheduler Active</span>
+        </button>
+      </div>
     </div>
+  </header>
 
-    <script src="script.js"></script>
-  </body>
+  <!-- Main Mobile-First Container -->
+  <main class="main-content">
+    
+    <!-- Toast Notification Container -->
+    <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+    <!-- SECTION 1: MANUAL PUBLISHING ACTIONS -->
+    <section class="section-card actions-section">
+      <div class="section-header">
+        <h2 class="section-title">Publish to Facebook</h2>
+        <span class="section-subtitle">Instant publishing with image generation & Cloudinary</span>
+      </div>
+
+      <div class="actions-grid">
+        <!-- ACTION 1: Write My Own Quote & Publish -->
+        <div class="action-card own-quote-card">
+          <h3 class="card-title">Write My Own Quote</h3>
+          <p class="card-desc">Type or paste your quote. It will be rendered on the branded dark canvas and posted directly to Facebook.</p>
+          
+          <div class="textarea-wrapper">
+            <textarea 
+              id="userQuoteInput" 
+              class="mobile-textarea" 
+              placeholder="Type your exact quote here..." 
+              rows="4"
+              maxlength="500"
+              oninput="updateUserQuoteCount()"></textarea>
+            <div class="char-counter">
+              <span id="userQuoteCount">0</span>/500 characters
+            </div>
+          </div>
+
+          <button id="btnPublishOwn" class="btn btn-primary" onclick="publishOwnQuote()">
+            <span class="btn-text">Publish My Quote</span>
+          </button>
+        </div>
+
+        <!-- ACTION 2: Generate & Publish AI Quote -->
+        <div class="action-card ai-quote-card">
+          <h3 class="card-title">Generate & Publish AI Quote</h3>
+          <p class="card-desc">Generates a deeply original quote, rigorously verifies semantic uniqueness against historical database, and publishes to Facebook.</p>
+
+          <div class="form-group">
+            <label for="themeSelect" class="input-label">Select Theme / Philosophy:</label>
+            <select id="themeSelect" class="mobile-select">
+              <option value="">Auto-Rotate All Themes</option>
+              <option value="Stoicism">Stoicism</option>
+              <option value="Warriors, swordsmen and battles">Warriors, Swordsmen & Battles</option>
+              <option value="Kings, empires and leadership">Kings, Empires & Leadership</option>
+              <option value="Dark psychology and manipulation">Dark Psychology & Manipulation</option>
+              <option value="Power, strategy and human nature">Power, Strategy & Human Nature</option>
+              <option value="The mentality of a lone warrior">Mentality of a Lone Warrior</option>
+              <option value="Philosophy and wisdom">Philosophy & Wisdom</option>
+              <option value="Ancient wisdom">Ancient Wisdom</option>
+              <option value="Wise old monks and philosophers">Wise Old Monks & Philosophers</option>
+              <option value="Discipline, self-respect and ambition">Discipline, Self-Respect & Ambition</option>
+              <option value="Betrayal, silence and resilience">Betrayal, Silence & Resilience</option>
+              <option value="Life, struggles and reality">Life, Struggles & Reality</option>
+              <option value="Nature and its lessons">Nature & Its Lessons</option>
+              <option value="Sadness, loneliness and isolation">Sadness, Loneliness & Isolation</option>
+              <option value="Political philosophy, power structures and leadership">Political Philosophy & Power</option>
+              <option value="Love, heartbreak and relationships">Love, Heartbreak & Relationships</option>
+            </select>
+          </div>
+
+          <div id="aiProgressInfo" class="ai-progress-info" style="display: none;">
+            <div class="spinner-small"></div>
+            <span id="aiProgressText">Generating unique philosophical quote...</span>
+          </div>
+
+          <button id="btnGeneratePublish" class="btn btn-primary" onclick="generateAndPublishAIQuote()">
+            <span class="btn-text">Generate & Publish</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: SCHEDULER DASHBOARD -->
+    <section class="section-card scheduler-section">
+      <div class="section-header between">
+        <div>
+          <h2 class="section-title">Daily Posting Scheduler</h2>
+          <span class="section-subtitle">Automatic 5 posts/day in Indian Standard Time (IST)</span>
+        </div>
+        <div class="scheduler-control">
+          <label class="toggle-switch" for="schedulerCheckbox" title="Toggle Automation">
+            <input type="checkbox" id="schedulerCheckbox" onchange="toggleScheduler(this.checked)" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Quick Metrics Grid -->
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <span class="metric-label">Today's Posts</span>
+          <div class="metric-value">
+            <span id="statTodayPublished">0</span><span class="metric-sub"> / 5</span>
+          </div>
+          <div class="progress-bar-bg">
+            <div id="todayProgressBar" class="progress-bar-fill" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <div class="metric-card">
+          <span class="metric-label">Next Scheduled Slot</span>
+          <div class="metric-value highlight" id="statNextSlotTime">--:--</div>
+          <span class="metric-sub" id="statNextSlotCountdown">Calculating...</span>
+        </div>
+
+        <div class="metric-card">
+          <span class="metric-label">Scheduler Status</span>
+          <div class="metric-value" id="statSchedulerActiveText">Active</div>
+          <span class="metric-sub" id="statRemainingSlots">5 slots remaining</span>
+        </div>
+      </div>
+
+      <!-- 5 Daily Posting Slots -->
+      <div class="schedule-slots-container">
+        <h3 class="subsection-title">Daily Schedule (Asia/Kolkata)</h3>
+        <div class="slots-grid" id="slotsGrid">
+          <div class="slot-loading">Loading schedule...</div>
+        </div>
+      </div>
+
+      <!-- Activity Summary Cards -->
+      <div class="activity-summary-grid">
+        <div class="activity-card success">
+          <div class="activity-title">Last Successful Post</div>
+          <div class="activity-body" id="lastSuccessSummary">None recorded yet today</div>
+        </div>
+        <div class="activity-card fail">
+          <div class="activity-title">Last Failed Post</div>
+          <div class="activity-body" id="lastFailSummary">None — system running smoothly</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: PUBLISHING HISTORY DASHBOARD -->
+    <section class="section-card history-section">
+      <div class="section-header between wrap">
+        <div>
+          <h2 class="section-title">Post History</h2>
+          <span class="section-subtitle">Real-time record of all manual & automated publications</span>
+        </div>
+
+        <div class="history-controls">
+          <!-- Filter Tabs -->
+          <div class="filter-chips" id="filterChips">
+            <button class="chip active" data-status="all" onclick="setFilterStatus('all')">All (<span id="countAll">0</span>)</button>
+            <button class="chip" data-status="published" onclick="setFilterStatus('published')">Published (<span id="countPublished">0</span>)</button>
+            <button class="chip" data-status="failed" onclick="setFilterStatus('failed')">Failed (<span id="countFailed">0</span>)</button>
+            <button class="chip" data-status="processing" onclick="setFilterStatus('processing')">Processing (<span id="countProcessing">0</span>)</button>
+            <button class="chip" data-status="scheduled" onclick="setFilterStatus('scheduled')">Scheduled (<span id="countScheduled">0</span>)</button>
+          </div>
+
+          <div class="filter-actions">
+            <input type="date" id="historyDateFilter" class="date-input" onchange="loadPosts()" title="Filter by date" />
+            <button class="btn btn-icon-only" onclick="resetFilters()" title="Reset Filters" aria-label="Reset Filters">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- History Feed (Mobile Responsive Cards) -->
+      <div id="postsFeed" class="posts-feed">
+        <div class="loading-state">
+          <div class="spinner"></div>
+          <p>Loading publishing history...</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 4: QUOTE UNIQUENESS & AUDIT LOG (Fixed for Mobile View) -->
+    <section class="section-card audit-section">
+      <div class="section-header audit-header-row">
+        <div class="audit-header-text">
+          <h2 class="section-title">Quote Uniqueness Audit</h2>
+          <span class="section-subtitle">Long-term duplicate prevention & semantic similarity log</span>
+        </div>
+        <button class="btn btn-secondary audit-action-btn" onclick="toggleAuditDrawer()">
+          <span id="auditToggleLabel">View Audit Trail</span>
+        </button>
+      </div>
+
+      <div id="auditDrawer" class="audit-drawer" style="display: none;">
+        <p class="audit-info">
+          Every generated quote is evaluated against historical entries using exact matching, token overlap (Jaccard), and 1536-dimensional semantic cosine embeddings. Paraphrased duplicates are rejected and logged below.
+        </p>
+        <div id="auditList" class="audit-list">
+          <div class="loading-state">Loading audit logs...</div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Image Lightbox Modal -->
+  <div id="imageModal" class="modal" onclick="closeImageModal()">
+    <div class="modal-content" onclick="event.stopPropagation()">
+      <button class="modal-close" onclick="closeImageModal()">&times;</button>
+      <img id="modalImage" src="" alt="Post Preview" />
+      <div class="modal-caption" id="modalCaption"></div>
+      <div class="modal-actions">
+        <a id="modalExternalLink" href="#" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Open in Cloudinary ↗</a>
+      </div>
+    </div>
+  </div>
+
+  <footer class="app-footer">
+    <p class="footer-title">Everytime Winning • Automated Quote Publishing Engine</p>
+    <p class="footer-sub">Integrated with Facebook Graph API v23.0 & Cloudinary</p>
+  </footer>
+
+  <script src="script.js?v=7.0"></script>
+</body>
 </html>

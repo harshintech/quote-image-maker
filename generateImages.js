@@ -1,175 +1,33 @@
 const fs = require("fs");
 const path = require("path");
-const { createCanvas, loadImage, registerFont } = require("canvas");
+const { generateQuoteImage } = require("./utils/imageGenerator");
 
-// =======================
-// Register Font
-// =======================
-const fontPath = path.join(__dirname, "fonts", "Lora-Regular.ttf");
-const fontPath2 = path.join(__dirname, "fonts", "Poppins-Regular.ttf");
+async function main() {
+  const quotesFile = path.join(__dirname, "quotes.json");
 
-
-console.log(fontPath);
-console.log("Exists:", fs.existsSync(fontPath));
-
-registerFont(fontPath, {
-  family: "Lora",
-});
-
-registerFont(fontPath2, {
-  family: "Poppins",
-});
-
-
-// =======================
-// Ensure output folder
-// =======================
-if (!fs.existsSync("reels")) {
-  fs.mkdirSync("reels");
-}
-
-// =======================
-// Read Quote
-// =======================
-const quotes = JSON.parse(fs.readFileSync("quotes.json", "utf8"));
-
-if (!quotes.length) {
-  console.log("No quotes found.");
-  process.exit(1);
-}
-
-const quote = quotes[0];
-
-// =======================
-// Main
-// =======================
-async function generate() {
-  const WIDTH = 1080;
-  const HEIGHT = 1350;
-
-  const background = await loadImage("black.jpg");
-
-  const canvas = createCanvas(WIDTH, HEIGHT);
-  const ctx = canvas.getContext("2d");
-
-  // Background
-  ctx.drawImage(background, 0, 0, WIDTH, HEIGHT);
-
-  // =======================
-  // Quote Style
-  // =======================
-
-  const fontSize = 40;
-  const lineHeight = 60;
-  const maxWidth = 820;
-
-  ctx.fillStyle = "#FFFFFF";
-  ctx.font = `${fontSize}px Lora`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-
-  // =======================
-  // Wrap Text
-  // =======================
-
-  const words = quote.split(" ");
-  const lines = [];
-
-  let currentLine = "";
-
-  for (const word of words) {
-    const testLine = currentLine
-      ? currentLine + " " + word
-      : word;
-
-    const width = ctx.measureText(testLine).width;
-
-    if (width > maxWidth) {
-      lines.push(currentLine);
-      currentLine = word;
-    } else {
-      currentLine = testLine;
-    }
+  if (!fs.existsSync(quotesFile)) {
+    console.error("quotes.json not found.");
+    process.exit(1);
   }
 
-  if (currentLine) {
-    lines.push(currentLine);
+  const quotes = JSON.parse(fs.readFileSync(quotesFile, "utf8"));
+  if (!quotes || !quotes.length) {
+    console.log("No quotes found in quotes.json.");
+    process.exit(1);
   }
 
-  // =======================
-  // Vertical Center
-  // =======================
+  const quote = quotes[0];
+  const targetPath = path.join(__dirname, "reels", "reel.png");
 
-  const totalHeight = lines.length * lineHeight;
-
-  let y = (HEIGHT - totalHeight) / 2;
-
-  // =======================
-  // Draw Quote
-  // =======================
-
- // =======================
-// Draw Quote (Perfect Center)
-// =======================
-
-// =======================
-// Draw Quote (Paragraph Centered)
-// =======================
-
-ctx.textAlign = "left";
-ctx.textBaseline = "top";
-
-let widestLine = 0;
-
-for (const line of lines) {
-  const width = ctx.measureText(line).width;
-  widestLine = Math.max(widestLine, width);
+  const result = await generateQuoteImage(quote, targetPath);
+  console.log("✅ reel.png generated successfully at:", result.filePath);
 }
 
-// Left edge of the whole paragraph
-const paragraphX = (WIDTH - widestLine) / 2;
-
-for (const line of lines) {
-  ctx.fillText(line, paragraphX, y);
-  y += lineHeight;
+if (require.main === module) {
+  main().catch((err) => {
+    console.error("Image generation error:", err);
+    process.exit(1);
+  });
 }
 
-  // =======================
-  // Username
-  // =======================
-
-// =======================
-// Username (Centered & Faded)
-// =======================
-
-ctx.save();
-
-ctx.textAlign = "center";
-ctx.textBaseline = "middle";
-
-// Fade (0 = invisible, 1 = solid)
-ctx.globalAlpha = 0.45;
-
-ctx.fillStyle = "#FFFFFF";
-ctx.font = "28px Poppins";
-
-ctx.fillText(
-  "Everytimewinning",
-  WIDTH / 2,
-  HEIGHT - 60
-);
-
-ctx.restore();
-  // =======================
-  // Save
-  // =======================
-
-  fs.writeFileSync(
-    "reels/reel.png",
-    canvas.toBuffer("image/png")
-  );
-
-  console.log("✅ reel.png generated successfully");
-}
-
-generate().catch(console.error);
+module.exports = { generateQuoteImage };
