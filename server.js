@@ -12,7 +12,25 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 
 app.use(express.json());
-app.use(express.static(path.join(__dirname, "frontend")));
+
+// Serve frontend static assets with appropriate PWA & Service Worker headers
+app.use(
+  express.static(path.join(__dirname, "frontend"), {
+    etag: false,
+    maxAge: 0,
+    setHeaders: (res, filePath) => {
+      if (filePath.endsWith("sw.js")) {
+        res.set("Service-Worker-Allowed", "/");
+        res.set("Cache-Control", "no-store, no-cache, must-revalidate, private");
+      } else if (filePath.endsWith("manifest.json")) {
+        res.set("Content-Type", "application/manifest+json");
+        res.set("Cache-Control", "no-cache");
+      } else {
+        res.set("Cache-Control", "no-store, no-cache, must-revalidate, private");
+      }
+    },
+  })
+);
 
 // Serve frontend
 app.get("/", (req, res) => {

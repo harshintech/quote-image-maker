@@ -664,3 +664,96 @@ function escapeHtml(str) {
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
 }
+
+// ==========================================================================
+// Progressive Web App (PWA) Support
+// ==========================================================================
+let deferredPrompt = null;
+
+function isPWAStandalone() {
+  return (
+    window.matchMedia("(display-mode: standalone)").matches ||
+    window.navigator.standalone === true ||
+    document.referrer.includes("android-app://")
+  );
+}
+
+// Register Service Worker for PWA installation & offline shell
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker
+      .register("/sw.js")
+      .then((reg) => {
+        console.log("[PWA] Service Worker registered with scope:", reg.scope);
+      })
+      .catch((err) => {
+        console.error("[PWA] Service Worker registration failed:", err);
+      });
+  });
+}
+
+// Capture Chrome native install prompt
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  console.log("[PWA] Native install prompt event captured");
+
+  if (!isPWAStandalone()) {
+    const headerBtn = document.getElementById("pwaInstallHeaderBtn");
+    const mobileBanner = document.getElementById("pwaMobileBanner");
+
+    if (headerBtn) headerBtn.style.display = "inline-flex";
+    if (mobileBanner && !sessionStorage.getItem("pwaBannerDismissed")) {
+      mobileBanner.style.display = "flex";
+    }
+  }
+});
+
+// Trigger Native Install Prompt
+async function triggerPWAInstall() {
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    const choice = await deferredPrompt.userChoice;
+    console.log("[PWA] Install prompt outcome:", choice.outcome);
+
+    if (choice.outcome === "accepted") {
+      hidePWAInstallUI();
+      showToast("Installing Everytime Winning...", "info");
+    }
+    deferredPrompt = null;
+  } else {
+    // Helpful guide for iOS Safari or browsers without beforeinstallprompt
+    if (/iphone|ipad|ipod/.test(navigator.userAgent.toLowerCase())) {
+      showToast("To install on iOS: tap the Share button (⎋) and select 'Add to Home Screen'", "info", 6000);
+    } else {
+      showToast("To install: open your browser menu (⋮) and tap 'Install App' or 'Add to Home Screen'.", "info", 5000);
+    }
+  }
+}
+
+function dismissPWABanner() {
+  const mobileBanner = document.getElementById("pwaMobileBanner");
+  if (mobileBanner) mobileBanner.style.display = "none";
+  sessionStorage.setItem("pwaBannerDismissed", "true");
+}
+
+function hidePWAInstallUI() {
+  const headerBtn = document.getElementById("pwaInstallHeaderBtn");
+  const mobileBanner = document.getElementById("pwaMobileBanner");
+  if (headerBtn) headerBtn.style.display = "none";
+  if (mobileBanner) mobileBanner.style.display = "none";
+}
+
+// Installation complete event
+window.addEventListener("appinstalled", () => {
+  console.log("[PWA] Everytime Winning installed successfully!");
+  hidePWAInstallUI();
+  showToast("Everytime Winning installed to Home Screen! 🎉", "success");
+});
+
+// Check standalone mode on load
+document.addEventListener("DOMContentLoaded", () => {
+  if (isPWAStandalone()) {
+    hidePWAInstallUI();
+  }
+});

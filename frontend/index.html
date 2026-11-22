@@ -5,6 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Everytime Winning — Automated Quote Publisher</title>
   
+  <!-- PWA Meta Tags & Icons -->
+  <meta name="theme-color" content="#000000" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Everytime Winning" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="application-name" content="Everytime Winning" />
+  
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="64x64" href="/icons/favicon-64.png" />
+  
   <!-- Google Font: Manrope (All Weights 300 to 800) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -39,12 +52,35 @@
           <span class="pulse-dot"></span>
           <span id="schedulerPillText">Scheduler Active</span>
         </button>
+        <button id="pwaInstallHeaderBtn" class="pwa-install-btn" onclick="triggerPWAInstall()" style="display: none;" title="Install Everytime Winning App">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span>Install</span>
+        </button>
       </div>
     </div>
   </header>
 
   <!-- Main Mobile-First Container -->
   <main class="main-content">
+    
+    <!-- PWA Mobile Install Banner -->
+    <div id="pwaMobileBanner" class="pwa-mobile-banner" style="display: none;">
+      <div class="pwa-banner-left">
+        <div class="logo-mark pwa-logo">EW</div>
+        <div class="pwa-banner-text">
+          <strong class="pwa-title">Install App</strong>
+          <span class="pwa-subtitle">Standalone mobile experience</span>
+        </div>
+      </div>
+      <div class="pwa-banner-actions">
+        <button class="btn btn-primary btn-sm pwa-install-action" onclick="triggerPWAInstall()">Install</button>
+        <button class="pwa-dismiss-btn" onclick="dismissPWABanner()" title="Dismiss">&times;</button>
+      </div>
+    </div>
     
     <!-- Toast Notification Container -->
     <div id="toastContainer" class="toast-container" aria-live="polite"></div>
