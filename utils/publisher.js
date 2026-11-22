@@ -6,6 +6,7 @@ const postToInstagram = require("./instagram");
 const { generateQuoteImage } = require("./imageGenerator");
 const storage = require("./storage");
 const quoteService = require("./quoteService");
+const researchService = require("./researchService");
 
 let isPublishingMutex = false;
 
@@ -32,18 +33,31 @@ function releaseLock() {
  *
  * @param {object} params
  * @param {string} params.quoteText - The exact quote to publish
- * @param {string} params.source - 'automatic' | 'manual_ai' | 'user_written'
+ * @param {string} [params.author] - Author of the quote (for research quotes)
+ * @param {string} params.source - 'research' | 'manual_ai' | 'user_written' | 'automatic'
  * @param {string} [params.quoteId] - ID of the quote record if already generated
  * @param {string} [params.scheduledSlot] - Slot identifier (e.g. '2026-11-22_09:30')
  * @param {string} [params.scheduledTime] - Human readable scheduled time
+ * @param {string} [params.theme] - Philosophical theme
+ * @param {object} [params.researchMeta] - Metadata for research-found quotes
  * @returns {Promise<object>} The published post record
  */
-async function publishQuote({ quoteText, source, quoteId = null, scheduledSlot = null, scheduledTime = null }) {
+async function publishQuote({
+  quoteText,
+  author = null,
+  source,
+  quoteId = null,
+  scheduledSlot = null,
+  scheduledTime = null,
+  theme = null,
+  researchMeta = null,
+}) {
   if (!quoteText || !quoteText.trim()) {
     throw new Error("Quote text cannot be empty.");
   }
 
   const cleanQuote = quoteText.trim();
+  const cleanAuthor = author ? author.trim() : null;
 
   // If user-written quote and no quote record exists, save it now with embedding
   let quoteRecordId = quoteId;
@@ -55,7 +69,8 @@ async function publishQuote({ quoteText, source, quoteId = null, scheduledSlot =
 
     const qRec = storage.addQuote({
       text: cleanQuote,
-      theme: source === "user_written" ? "User Written" : "Philosophy and wisdom",
+      author: cleanAuthor,
+      theme: source === "user_written" ? "User Written" : theme || "Philosophy and wisdom",
       source,
       status: "accepted",
       embedding,
@@ -67,6 +82,13 @@ async function publishQuote({ quoteText, source, quoteId = null, scheduledSlot =
   const post = storage.addPost({
     quoteId: quoteRecordId,
     quoteText: cleanQuote,
+    author: cleanAuthor,
+    citation: researchMeta ? researchMeta.citation : null,
+    theme: theme || (researchMeta ? researchMeta.theme : null),
+    sourceSite: researchMeta ? researchMeta.sourceSite : null,
+    sourceUrl: researchMeta ? researchMeta.sourceUrl : null,
+    verificationStatus: researchMeta ? researchMeta.verificationStatus : null,
+    discoveredAt: researchMeta ? researchMeta.discoveredAt : null,
     source,
     status: "processing",
     scheduledSlot,
@@ -78,11 +100,11 @@ async function publishQuote({ quoteText, source, quoteId = null, scheduledSlot =
   let cloudinaryPublicId = null;
 
   try {
-    console.log(`[Publisher] Starting publish job for post #${post.id} (Source: ${source})...`);
+    console.log(`[Publisher] Starting publish job for post #${post.id} (Source: ${source}, Author: ${cleanAuthor || "N/A"})...`);
 
-    // Step 1: Generate Image
+    // Step 1: Generate Image (passing cleanAuthor for elegant attribution)
     const tempFile = path.join(__dirname, "..", "reels", `quote_${post.id}.png`);
-    const genResult = await generateQuoteImage(cleanQuote, tempFile);
+    const genResult = await generateQuoteImage(cleanQuote, tempFile, cleanAuthor);
     tempImagePath = genResult.filePath;
     console.log(`[Publisher] ✅ Image generated at: ${tempImagePath}`);
 
@@ -105,7 +127,11 @@ async function publishQuote({ quoteText, source, quoteId = null, scheduledSlot =
 
     // Step 3: Publish to Facebook Page "Everytime Winning"
     console.log("[Publisher] Publishing photo to Facebook Page 'Everytime Winning'...");
-    const fbResult = await postToFacebook(cloudinaryUrl, cleanQuote);
+    let fbCaption = cleanQuote;
+    if (cleanAuthor) {
+      fbCaption = `"${cleanQuote}"\n\n— ${cleanAuthor}\n\n#EverytimeWinning #Philosophy #Wisdom`;
+    }
+    const fbResult = await postToFacebook(cloudinaryUrl, fbCaption);
     console.log(`[Publisher] ✅ Facebook published successfully! Post ID: ${fbResult.id || fbResult.post_id}`);
 
     // Step 4: Instagram Integration (Temporarily disabled per requirement #9)
@@ -297,11 +323,55 @@ async function publishUserQuote(quoteText) {
   }
 }
 
+/**
+ * Unified entry point for Manual Action: Find From Internet & Publish Now
+ * Searches Wikiquote, Goodreads & Canonical Archives, verifies attribution,
+ * checks permanent duplicate engine, renders branded card with author,
+ * and publishes immediately to Facebook Page "Everytime Winning".
+ * Strictly NO AI hallucination or fabricated quotes.
+ *
+ * @param {string} [preferredTheme] - Optional user-selected theme
+ * @returns {Promise<object>} The published post record
+ */
+async function findFromInternetAndPublish(preferredTheme = null) {
+  if (!acquireLock()) {
+    throw new Error("Another publishing job is currently in progress. Please wait a moment.");
+  }
+
+  try {
+    console.log(`[Publisher] 🌐 'Find From Internet & Publish Now' triggered (Theme: ${preferredTheme || "Auto-Rotate"})...`);
+
+    // 1. Search internet and verify authentic quote
+    const researchResult = await researchService.findAndVerifyResearchQuote(preferredTheme);
+    if (!researchResult || !researchResult.quote) {
+      throw new Error("Unable to retrieve an authentic verified quote from internet sources.");
+    }
+
+    const { quote, author, theme, quoteRecord, researchMeta } = researchResult;
+
+    // 2. Publish to Facebook immediately
+    const post = await publishQuote({
+      quoteText: quote,
+      author: author,
+      source: "research",
+      theme: theme,
+      quoteId: quoteRecord.id,
+      researchMeta: researchMeta,
+    });
+
+    console.log(`[Publisher] ✅ 'Find From Internet & Publish Now' completed successfully! Post #${post.id}`);
+    return post;
+  } finally {
+    releaseLock();
+  }
+}
+
 module.exports = {
   publishQuote,
   retryPost,
   generateAndPublishQuote,
   publishUserQuote,
+  findFromInternetAndPublish,
   acquireLock,
   releaseLock,
 };

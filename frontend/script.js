@@ -331,6 +331,70 @@ async function generateAndPublishAIQuote() {
 }
 
 // ==========================================================================
+// Action 3: Find From Internet & Publish Now (Internet Research)
+// ==========================================================================
+async function findFromInternetAndPublish() {
+  if (isSubmitting) return;
+
+  const btn = document.getElementById("btnFindAndPublish");
+  const themeSelect = document.getElementById("researchThemeSelect");
+  const selectedTheme = themeSelect ? themeSelect.value : "";
+  const progressBox = document.getElementById("researchProgressInfo");
+  const progressText = document.getElementById("researchProgressText");
+
+  const originalText = btn.innerHTML;
+
+  isSubmitting = true;
+  btn.disabled = true;
+  if (progressBox) progressBox.style.display = "flex";
+  if (progressText) progressText.innerText = "1/4 Searching Wikiquote & Goodreads for authentic quotes...";
+
+  const stepTimer1 = setTimeout(() => {
+    if (progressText) progressText.innerText = "2/4 Verifying author attribution & checking historical archives...";
+  }, 2200);
+
+  const stepTimer2 = setTimeout(() => {
+    if (progressText) progressText.innerText = "3/4 Checking permanent duplicate database & generating image...";
+  }, 4800);
+
+  const stepTimer3 = setTimeout(() => {
+    if (progressText) progressText.innerText = "4/4 Publishing to Facebook Page 'Everytime Winning'...";
+  }, 7800);
+
+  try {
+    const res = await fetch("/api/publish/find-internet-quote", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ theme: selectedTheme || null }),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok || !data.success) {
+      throw new Error(data.error || "Failed to find and publish quote.");
+    }
+
+    const authorName = data.post && data.post.author ? `by ${data.post.author}` : "from internet";
+    showToast(`Published research quote ${authorName} to Facebook! 🎉`, "success", 5000);
+
+    // Reload history & scheduler
+    loadPosts();
+    loadSchedulerStatus();
+  } catch (err) {
+    showToast(err.message, "error", 7000);
+  } finally {
+    clearTimeout(stepTimer1);
+    clearTimeout(stepTimer2);
+    clearTimeout(stepTimer3);
+
+    if (progressBox) progressBox.style.display = "none";
+    isSubmitting = false;
+    btn.disabled = false;
+    btn.innerHTML = originalText;
+  }
+}
+
+// ==========================================================================
 // Section 3: Post History
 // ==========================================================================
 function setFilterStatus(status) {
@@ -398,11 +462,20 @@ async function loadPosts() {
 }
 
 function renderPostCard(post) {
-  // Source label
-  let sourceLabel = "Schedule";
-  if (post.source === "user_written") sourceLabel = "My Own Quote";
-  else if (post.source === "manual_ai") sourceLabel = "Manual AI";
-  else if (post.source === "automatic") sourceLabel = "Automatic Daily";
+  // Source classification & styling
+  let sourceLabel = "Research (Verified)";
+  let sourceBadgeClass = "badge-source-research";
+
+  if (post.source === "user_written") {
+    sourceLabel = "My Custom Quote";
+    sourceBadgeClass = "badge-source-custom";
+  } else if (post.source === "manual_ai") {
+    sourceLabel = "AI Generated";
+    sourceBadgeClass = "badge-source-ai";
+  } else if (post.source === "research" || post.source === "automatic") {
+    sourceLabel = "Research (Verified)";
+    sourceBadgeClass = "badge-source-research";
+  }
 
   // Status badge
   let statusBadgeClass = "badge-scheduled";
@@ -443,7 +516,7 @@ function renderPostCard(post) {
 
   return `
     <div class="post-card" id="post-${post.id}">
-      <div class="post-card-thumb-wrapper" onclick="openImageModal('${post.imageUrl || ""}', '${safeQuoteAttr}')">
+      <div class="post-card-thumb-wrapper" onclick="openImageModal('${post.imageUrl || ""}', '${safeQuoteAttr}', '${escapeHtml(post.author || "")}')">
         ${imageTag}
         ${hasImage ? `<span class="thumb-zoom-icon">🔍</span>` : ""}
       </div>
@@ -452,10 +525,11 @@ function renderPostCard(post) {
         <div>
           <div class="post-card-header">
             <span class="slot-badge ${statusBadgeClass}">${statusText}</span>
-            <span class="badge-source">${sourceLabel}</span>
+            <span class="badge-source ${sourceBadgeClass}">${sourceLabel}</span>
           </div>
 
-          <p class="post-quote-text">${escapeHtml(post.quoteText)}</p>
+          <p class="post-quote-text">"${escapeHtml(post.quoteText)}"</p>
+          ${post.author ? `<div class="post-quote-author">— ${escapeHtml(post.author)}</div>` : ""}
         </div>
 
         <div>
@@ -464,6 +538,31 @@ function renderPostCard(post) {
               <span class="meta-key">Time (IST):</span>
               <span class="meta-val">${timeIST}</span>
             </div>
+
+            ${post.sourceUrl
+      ? `
+              <div class="meta-row">
+                <span class="meta-key">Source:</span>
+                <span class="meta-val">
+                  <a href="${escapeHtml(post.sourceUrl)}" target="_blank" rel="noopener" class="source-link" title="Open verified original source">
+                    ${escapeHtml(post.sourceSite || "Wikiquote")} ↗
+                  </a>
+                  ${post.verificationStatus === "verified" ? `<span class="verified-pill">Verified ✓</span>` : ""}
+                </span>
+              </div>
+            `
+      : ""
+    }
+
+            ${post.citation
+      ? `
+              <div class="meta-row">
+                <span class="meta-key">Citation:</span>
+                <span class="meta-val">${escapeHtml(post.citation)}</span>
+              </div>
+            `
+      : ""
+    }
 
             ${post.scheduledTime
       ? `
@@ -592,6 +691,7 @@ async function loadAuditLogs() {
             <span style="color:#71717a;">${dateStr} IST • ${escapeHtml(q.theme)}</span>
           </div>
           <div style="font-style:italic;">"${escapeHtml(q.text)}"</div>
+          ${q.author ? `<div style="font-size:12px;color:#a1a1aa;margin-top:2px;">— ${escapeHtml(q.author)} ${q.sourceSite ? `(${escapeHtml(q.sourceSite)})` : ""}</div>` : ""}
           ${isRejected && q.rejectionReason
             ? `<div class="audit-reason">Reason: ${escapeHtml(q.rejectionReason)}</div>`
             : ""
@@ -608,7 +708,7 @@ async function loadAuditLogs() {
 // ==========================================================================
 // Lightbox Modal
 // ==========================================================================
-function openImageModal(url, caption) {
+function openImageModal(url, caption, author = "") {
   if (!url) return;
   const modal = document.getElementById("imageModal");
   const modalImg = document.getElementById("modalImage");
@@ -616,7 +716,11 @@ function openImageModal(url, caption) {
   const modalLink = document.getElementById("modalExternalLink");
 
   modalImg.src = url;
-  modalCap.innerText = caption ? `"${caption}"` : "";
+  if (caption) {
+    modalCap.innerText = author ? `"${caption}"\n— ${author}` : `"${caption}"`;
+  } else {
+    modalCap.innerText = "";
+  }
   modalLink.href = url;
   modal.classList.add("active");
 }

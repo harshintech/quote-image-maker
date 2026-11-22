@@ -1,5 +1,6 @@
 const storage = require("./storage");
 const quoteService = require("./quoteService");
+const researchService = require("./researchService");
 const publisher = require("./publisher");
 
 const SCHEDULE_TIMES = ["09:30", "11:30", "15:00", "17:50", "20:00"];
@@ -147,7 +148,8 @@ async function tick() {
 }
 
 /**
- * Executes a single scheduled slot
+ * Executes a single scheduled slot using the Research-Based Quote Engine
+ * (Searches permitted internet sources, strictly NO AI-invented quotes)
  */
 async function executeScheduledSlot(slotId, timeStr, dateStr) {
   // Mark slot as processing
@@ -157,21 +159,43 @@ async function executeScheduledSlot(slotId, timeStr, dateStr) {
   const humanScheduledTime = `${dateStr} ${label} IST`;
 
   try {
-    // Generate unique quote
-    console.log(`[Scheduler] Generating unique quote for slot ${slotId}...`);
-    const { quote, theme, quoteRecord } = await quoteService.generateUniqueQuote(
-      null,
-      "automatic"
-    );
+    console.log(`[Scheduler] 🔍 Researching authentic quote from internet sources for slot ${slotId}...`);
+    
+    // Attempt research with up to 3 retry rounds across different themes if needed
+    let researchResult = null;
+    let researchError = null;
+    const maxAttempts = 3;
 
-    // Publish to Facebook
-    console.log(`[Scheduler] Publishing quote for slot ${slotId} to Facebook...`);
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        console.log(`[Scheduler] Research search attempt ${attempt}/${maxAttempts} for slot ${slotId}...`);
+        researchResult = await researchService.findAndVerifyResearchQuote();
+        if (researchResult && researchResult.quote) {
+          break;
+        }
+      } catch (searchErr) {
+        researchError = searchErr;
+        console.warn(`[Scheduler] Search attempt ${attempt} failed: ${searchErr.message}`);
+      }
+    }
+
+    if (!researchResult) {
+      throw new Error(`Research failed after ${maxAttempts} attempts: ${researchError ? researchError.message : "No eligible quotes found."}`);
+    }
+
+    const { quote, author, theme, quoteRecord, researchMeta } = researchResult;
+
+    // Publish to Facebook Page "Everytime Winning"
+    console.log(`[Scheduler] 🚀 Publishing authentic quote by ${author} for slot ${slotId} to Facebook...`);
     const post = await publisher.publishQuote({
       quoteText: quote,
-      source: "automatic",
+      author: author,
+      source: "research",
+      theme: theme,
       quoteId: quoteRecord.id,
       scheduledSlot: slotId,
       scheduledTime: humanScheduledTime,
+      researchMeta: researchMeta,
     });
 
     // Mark slot as published
@@ -182,7 +206,7 @@ async function executeScheduledSlot(slotId, timeStr, dateStr) {
       publishedAt: new Date().toISOString(),
     });
 
-    console.log(`[Scheduler] ✅ Successfully published scheduled slot ${slotId}!`);
+    console.log(`[Scheduler] ✅ Successfully published research quote for slot ${slotId}! Post #${post.id}`);
   } catch (err) {
     console.error(`[Scheduler] ❌ Failed to execute slot ${slotId}:`, err.message);
 

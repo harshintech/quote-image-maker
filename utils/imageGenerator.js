@@ -85,7 +85,7 @@ function wrapLines(ctx, text, maxWidth) {
  * @param {string} [outputPath] - Optional file path to save image to
  * @returns {Promise<{ filePath: string, buffer: Buffer }>}
  */
-async function generateQuoteImage(quote, outputPath) {
+async function generateQuoteImage(quote, outputPath, author = null) {
   const WIDTH = 1080;
   const HEIGHT = 1350;
 
@@ -103,9 +103,11 @@ async function generateQuoteImage(quote, outputPath) {
   ctx.fillStyle = "#FFFFFF";
   ctx.font = `${typo.fontSize}px Lora`;
 
+  const authorExtra = (author && author.trim()) ? 70 : 0;
+
   // Wrap lines
   let lines = wrapLines(ctx, quote, typo.maxWidth);
-  let totalHeight = lines.length * typo.lineHeight;
+  let totalHeight = lines.length * typo.lineHeight + authorExtra;
 
   // If text is still too tall (> 900px), scale down typography dynamically
   if (totalHeight > 900) {
@@ -113,10 +115,10 @@ async function generateQuoteImage(quote, outputPath) {
     const scaledLineHeight = Math.floor(scaledFontSize * 1.5);
     ctx.font = `${scaledFontSize}px Lora`;
     lines = wrapLines(ctx, quote, typo.maxWidth);
-    totalHeight = lines.length * scaledLineHeight;
+    totalHeight = lines.length * scaledLineHeight + authorExtra;
   }
 
-  const effectiveLineHeight = Math.min(typo.lineHeight, Math.floor(950 / Math.max(lines.length, 1)));
+  const effectiveLineHeight = Math.min(typo.lineHeight, Math.floor((950 - authorExtra) / Math.max(lines.length, 1)));
 
   // Calculate paragraph horizontal centering
   ctx.textAlign = "left";
@@ -131,7 +133,7 @@ async function generateQuoteImage(quote, outputPath) {
   }
 
   const paragraphX = Math.max(80, (WIDTH - widestLine) / 2);
-  let y = Math.max(120, (HEIGHT - lines.length * effectiveLineHeight) / 2);
+  let y = Math.max(120, (HEIGHT - (lines.length * effectiveLineHeight + authorExtra)) / 2);
 
   // Draw lines
   for (const line of lines) {
@@ -139,6 +141,16 @@ async function generateQuoteImage(quote, outputPath) {
       ctx.fillText(line, paragraphX, y);
     }
     y += effectiveLineHeight;
+  }
+
+  // Draw Author attribution if present (for research quotes)
+  if (author && author.trim()) {
+    y += Math.max(28, Math.floor(effectiveLineHeight * 0.7));
+    ctx.save();
+    ctx.fillStyle = "#E4E4E7";
+    ctx.font = "italic 32px Lora";
+    ctx.fillText(`— ${author.trim()}`, paragraphX, y);
+    ctx.restore();
   }
 
   // =======================

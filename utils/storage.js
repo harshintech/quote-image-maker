@@ -58,8 +58,14 @@ function addQuote(quoteData) {
     id: quoteData.id || `quote_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
     text: quoteData.text.trim(),
     normalizedText: normalizeQuote(quoteData.text),
+    author: quoteData.author ? quoteData.author.trim() : null,
+    citation: quoteData.citation || null,
     theme: quoteData.theme || "Philosophy and wisdom",
-    source: quoteData.source || "automatic", // 'automatic' | 'manual_ai' | 'user_written'
+    source: quoteData.source || "research", // 'research' | 'manual_ai' | 'user_written' | 'automatic'
+    sourceSite: quoteData.sourceSite || null,
+    sourceUrl: quoteData.sourceUrl || null,
+    verificationStatus: quoteData.verificationStatus || null,
+    discoveredAt: quoteData.discoveredAt || null,
     status: quoteData.status || "accepted", // 'accepted' | 'rejected_duplicate' | 'published'
     similarityScore: quoteData.similarityScore !== undefined ? quoteData.similarityScore : null,
     rejectionReason: quoteData.rejectionReason || null,
@@ -111,9 +117,16 @@ function addPost(postData) {
     id: postData.id || `post_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
     quoteId: postData.quoteId || null,
     quoteText: postData.quoteText,
+    author: postData.author ? postData.author.trim() : null,
+    citation: postData.citation || null,
+    theme: postData.theme || null,
+    sourceSite: postData.sourceSite || null,
+    sourceUrl: postData.sourceUrl || null,
+    verificationStatus: postData.verificationStatus || null,
+    discoveredAt: postData.discoveredAt || null,
     imageUrl: postData.imageUrl || null,
     cloudinaryPublicId: postData.cloudinaryPublicId || null,
-    source: postData.source || "automatic", // 'automatic' | 'manual_ai' | 'user_written'
+    source: postData.source || "research", // 'research' | 'manual_ai' | 'user_written' | 'automatic'
     status: postData.status || "processing", // 'scheduled' | 'processing' | 'published' | 'failed' | 'cancelled'
     scheduledSlot: postData.scheduledSlot || null,
     scheduledTime: postData.scheduledTime || null,

@@ -85,13 +85,29 @@ app.post("/api/publish/user-quote", async (req, res) => {
   }
 });
 
-// Button B: Generate & Publish Quote
+// Button B: Generate & Publish Quote (AI Generated)
 app.post("/api/publish/generate-quote", async (req, res) => {
   try {
     const { theme } = req.body;
     const post = await publisher.generateAndPublishQuote(theme || null);
     res.json({ success: true, post });
   } catch (err) {
+    res.status(500).json({
+      success: false,
+      error: err.message,
+      fbDetails: err.fbDetails || null,
+    });
+  }
+});
+
+// Manual Action 3: Find From Internet & Publish Now (Internet Research)
+app.post("/api/publish/find-internet-quote", async (req, res) => {
+  try {
+    const { theme } = req.body;
+    const post = await publisher.findFromInternetAndPublish(theme || null);
+    res.json({ success: true, post });
+  } catch (err) {
+    console.error("Error in /api/publish/find-internet-quote:", err.message);
     res.status(500).json({
       success: false,
       error: err.message,
@@ -186,8 +202,14 @@ app.get("/api/quotes", (req, res) => {
     const sanitized = quotes.slice(-parseInt(limit, 10)).map((q) => ({
       id: q.id,
       text: q.text,
+      author: q.author || null,
+      citation: q.citation || null,
       theme: q.theme,
       source: q.source,
+      sourceSite: q.sourceSite || null,
+      sourceUrl: q.sourceUrl || null,
+      verificationStatus: q.verificationStatus || null,
+      discoveredAt: q.discoveredAt || null,
       status: q.status,
       similarityScore: q.similarityScore,
       rejectionReason: q.rejectionReason,
