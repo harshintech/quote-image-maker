@@ -59,6 +59,14 @@ async function publishQuote({
   const cleanQuote = quoteText.trim();
   const cleanAuthor = author ? author.trim() : null;
 
+  // Final Defensive Quality Check: Research/Automatic quotes MUST be strictly English & free of metadata
+  if (source === "research" || source === "automatic") {
+    const val = researchService.validateEnglishQuotation(cleanQuote);
+    if (!val.valid) {
+      throw new Error(`[Publisher Rejected] Quote failed English & quality validation: ${val.reason}`);
+    }
+  }
+
   // If user-written quote and no quote record exists, save it now with embedding
   let quoteRecordId = quoteId;
   if (!quoteRecordId) {
@@ -129,7 +137,7 @@ async function publishQuote({
     console.log("[Publisher] Publishing photo to Facebook Page 'Everytime Winning'...");
     let fbCaption = cleanQuote;
     if (cleanAuthor) {
-      fbCaption = `"${cleanQuote}"\n\n— ${cleanAuthor}\n\n#EverytimeWinning #Philosophy #Wisdom`;
+      fbCaption = `${cleanQuote}\n\n— ${cleanAuthor}\n\n#EverytimeWinning #Philosophy #Wisdom`;
     }
     const fbResult = await postToFacebook(cloudinaryUrl, fbCaption);
     console.log(`[Publisher] ✅ Facebook published successfully! Post ID: ${fbResult.id || fbResult.post_id}`);
