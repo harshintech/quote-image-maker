@@ -242,12 +242,15 @@ async function generateRawQuote(theme, attemptNumber = 1) {
     .map((q, idx) => `${idx + 1}. "${q.text}"`)
     .join("\n");
 
-  const lengthVariations = [
+  const shortMediumVariations = [
     "A single short, sharp sentence (8-16 words).",
-    "Two very short, direct sentences (12-24 words total).",
-    "A clear, punchy 2-line life truth (14-26 words).",
+    "Two very short, direct sentences (12-22 words total).",
+    "A clear, punchy 2-line life truth (14-24 words).",
   ];
-  const requestedLength = lengthVariations[attemptNumber % lengthVariations.length];
+  const allowLongQuote = attemptNumber === 1 && Math.random() < 0.25;
+  const requestedLength = allowLongQuote
+    ? "A deeper, complete 2-3 sentence quote (26-42 words) told in very simple daily words."
+    : shortMediumVariations[Math.floor(Math.random() * shortMediumVariations.length)];
 
   const systemPrompt = `You write powerful, viral quotes for the Facebook Reels page 'Everytime Winning' (audience: India & worldwide).
 
@@ -255,10 +258,10 @@ THEME: ${theme}
 TARGET LENGTH: ${requestedLength}
 
 LANGUAGE STYLE (EXTREMELY IMPORTANT):
-- Use VERY SIMPLE, EASY, EVERYDAY ENGLISH that any student or regular person across India and the world understands in 2 seconds.
+- Use VERY SIMPLE, EASY, EVERYDAY ENGLISH that any student or regular person across India and the world understands quickly.
 - Use common daily words (like: silence, respect, focus, time, pain, peace, work, people, trust, mind, alone, calm, strong, loyalty, truth, habits).
 - STRICTLY AVOID difficult, rare, fancy, poetic, or bookish words (NO words like: "superfluous", "tranquility", "oblivion", "acquiescence", "vicissitude", "unyielding", "relentless abyss", "forged in the crucible", "reverence", "decrees").
-- Keep sentences short and direct. Easy to read in 3 seconds on a phone screen.
+- Keep sentences clear and direct so viewers can finish reading comfortably within a 5-second Reel.
 
 OTHER CRITICAL RULES:
 1. NEVER write generic boring cliches ("never give up", "believe in yourself", "chase your dreams", "stay positive", "keep grinding").

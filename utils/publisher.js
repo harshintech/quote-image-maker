@@ -24,6 +24,66 @@ function isLockBusy() {
   return isPublishingMutex;
 }
 
+function isInstagramEnabled() {
+  return Boolean(postToInstagram.INSTAGRAM_CONFIG && postToInstagram.INSTAGRAM_CONFIG.ENABLED);
+}
+
+/**
+ * Uploads the 9:16 PNG thumbnail (for dashboard Post History) and the 9:16 MP4 video
+ * to Cloudinary so Facebook (and Instagram when enabled) can pull the video via public HTTPS URL.
+ */
+async function uploadMediaAssetsToCloudinary({
+  imagePath,
+  videoPath,
+  existingImageUrl = null,
+  existingImagePublicId = null,
+}) {
+  const imgPromise = existingImageUrl
+    ? Promise.resolve({ secure_url: existingImageUrl, public_id: existingImagePublicId })
+    : cloudinary.uploader.upload(imagePath, {
+        folder: "everytime-winning-quotes",
+        resource_type: "image",
+      });
+
+  const vidPromise = cloudinary.uploader.upload(videoPath, {
+    folder: "everytime-winning-reels",
+    resource_type: "video",
+  });
+
+  const [imgUploadResult, videoUploadResult] = await Promise.all([imgPromise, vidPromise]);
+
+  return {
+    imageUrl: imgUploadResult.secure_url,
+    cloudinaryPublicId: imgUploadResult.public_id,
+    videoUrl: videoUploadResult.secure_url,
+    cloudinaryVideoPublicId: videoUploadResult.public_id,
+  };
+}
+
+/**
+ * Deletes temporary Cloudinary Reel video right after publishing finishes to save Cloudinary storage.
+ * Keeps the lightweight PNG thumbnail for Post History display.
+ */
+async function cleanupCloudinaryVideo(postId, videoPublicId) {
+  if (!videoPublicId) return;
+
+  try {
+    const res = await cloudinary.uploader.destroy(videoPublicId, {
+      resource_type: "video",
+      invalidate: true,
+    });
+    console.log(`[Publisher] 🧹 Auto-deleted Cloudinary video '${videoPublicId}' (result: ${res?.result || "ok"})`);
+    if (postId) {
+      storage.updatePost(postId, {
+        videoUrl: null,
+        cloudinaryVideoPublicId: null,
+      });
+    }
+  } catch (cleanupErr) {
+    console.warn(`[Publisher] Could not delete Cloudinary video '${videoPublicId}':`, cleanupErr.message);
+  }
+}
+
 /**
  * Builds targeted Reels caption with optional author attribution & theme hashtags.
  * Preserves user-written quotes verbatim without extra hashtags.
@@ -172,25 +232,21 @@ async function publishQuote({
     tempVideoPath = reelResult.videoPath;
     console.log(`[Publisher] ✅ 9:16 ${REEL_DURATION_SECONDS}s Reel generated at: ${tempVideoPath}`);
 
-    // Step 2: Upload thumbnail image & MP4 Reel video to Cloudinary
+    // Step 2: Upload 9:16 PNG thumbnail & MP4 Reel video to Cloudinary
+    const igEnabled = isInstagramEnabled();
     report("Uploading 9:16 Reel to Cloudinary...");
-    console.log("[Publisher] Uploading 9:16 frame & Reel video to Cloudinary...");
-    const [imgUploadResult, videoUploadResult] = await Promise.all([
-      cloudinary.uploader.upload(tempImagePath, {
-        folder: "everytime-winning-quotes",
-        resource_type: "image",
-      }),
-      cloudinary.uploader.upload(tempVideoPath, {
-        folder: "everytime-winning-reels",
-        resource_type: "video",
-      }),
-    ]);
+    console.log("[Publisher] Uploading 9:16 PNG thumbnail & MP4 Reel video to Cloudinary...");
 
-    cloudinaryUrl = imgUploadResult.secure_url;
-    cloudinaryPublicId = imgUploadResult.public_id;
-    cloudinaryVideoUrl = videoUploadResult.secure_url;
-    cloudinaryVideoPublicId = videoUploadResult.public_id;
-    console.log(`[Publisher] ✅ Cloudinary Reel upload complete: ${cloudinaryVideoUrl}`);
+    const mediaUpload = await uploadMediaAssetsToCloudinary({
+      imagePath: tempImagePath,
+      videoPath: tempVideoPath,
+    });
+
+    cloudinaryUrl = mediaUpload.imageUrl;
+    cloudinaryPublicId = mediaUpload.cloudinaryPublicId;
+    cloudinaryVideoUrl = mediaUpload.videoUrl;
+    cloudinaryVideoPublicId = mediaUpload.cloudinaryVideoPublicId;
+    console.log(`[Publisher] ✅ Cloudinary Reel video upload complete: ${cloudinaryVideoUrl}`);
 
     // Save Cloudinary URLs in post record immediately
     storage.updatePost(post.id, {
@@ -203,16 +259,18 @@ async function publishQuote({
       durationSeconds: REEL_DURATION_SECONDS,
     });
 
-    // Step 3: Upload silent Reel to Facebook Page "Everytime Winning" via Graph API /video_reels
-    report("Uploading Reel to Facebook Page 'Everytime Winning'...");
-    console.log(`[Publisher] Uploading ${REEL_DURATION_SECONDS}s silent Reel to Facebook Page 'Everytime Winning'...`);
+    // Step 3: Upload silent Reel to Facebook Page "Everytime Winning" FROM Cloudinary URL via Graph API /video_reels
+    report("Uploading Reel from Cloudinary to Facebook Page...");
+    console.log(`[Publisher] Uploading ${REEL_DURATION_SECONDS}s silent Reel from Cloudinary URL to Facebook Page 'Everytime Winning'...`);
     const fbCaption = buildReelCaption(cleanQuote, cleanAuthor, theme || (researchMeta && researchMeta.theme), source);
-    const fbResult = await postReelToFacebook(tempVideoPath, fbCaption);
+    const fbResult = await postReelToFacebook(cloudinaryVideoUrl, fbCaption);
     console.log(`[Publisher] ✅ Facebook Reel published successfully! Reel ID: ${fbResult.id || fbResult.post_id}`);
 
-    // Step 4: Instagram Integration (Temporarily disabled per requirement #9)
-    // Preserved for future use (supports 9:16 REELS via cloudinaryVideoUrl):
-    // await postToInstagram(cloudinaryVideoUrl, fbCaption, { isVideo: true });
+    // Step 4: Instagram Integration (runs when INSTAGRAM_CONFIG.ENABLED = true)
+    if (igEnabled && cloudinaryVideoUrl) {
+      report("Publishing Reel from Cloudinary to Instagram...");
+      await postToInstagram(cloudinaryVideoUrl, fbCaption, { isVideo: true });
+    }
 
     // Step 5: Mark Post as Published
     const publishedAt = new Date().toISOString();
@@ -257,6 +315,9 @@ async function publishQuote({
 
     throw err;
   } finally {
+    // Auto-delete temporary Cloudinary MP4 video after publishing completes/fails to free storage
+    await cleanupCloudinaryVideo(post.id, cloudinaryVideoPublicId);
+
     // Clean up local temp frame and MP4 files
     [tempImagePath, tempVideoPath].forEach((filePath) => {
       if (filePath && fs.existsSync(filePath)) {
@@ -294,6 +355,7 @@ async function retryPost(postId, onProgress = null) {
 
   let tempImagePath = null;
   let tempVideoPath = null;
+  let cloudinaryVideoPublicId = null;
 
   try {
     console.log(`[Publisher] Retrying failed Reel #${postId} (Attempt #${(post.retryCount || 0) + 1})...`);
@@ -304,8 +366,7 @@ async function retryPost(postId, onProgress = null) {
       retryCount: (post.retryCount || 0) + 1,
     });
 
-    let imageUrl = post.imageUrl;
-    let videoUrl = post.videoUrl;
+    const igEnabled = isInstagramEnabled();
 
     // Generate 9:16 5s Reel locally so we can upload directly to Facebook Graph API
     const reelResult = await generateQuoteReel({
@@ -316,38 +377,35 @@ async function retryPost(postId, onProgress = null) {
     tempImagePath = reelResult.imagePath;
     tempVideoPath = reelResult.videoPath;
 
-    // Upload missing Cloudinary assets (upgrade old 4:5 or missing assets to 9:16 Reel)
-    if (!videoUrl) {
-      const [imgUpload, vidUpload] = await Promise.all([
-        imageUrl
-          ? Promise.resolve({ secure_url: imageUrl, public_id: post.cloudinaryPublicId })
-          : cloudinary.uploader.upload(tempImagePath, {
-            folder: "everytime-winning-quotes",
-            resource_type: "image",
-          }),
-        cloudinary.uploader.upload(tempVideoPath, {
-          folder: "everytime-winning-reels",
-          resource_type: "video",
-        }),
-      ]);
+    // Upload thumbnail (if missing) & fresh MP4 Reel video to Cloudinary for remote Graph API pull
+    const mediaUpload = await uploadMediaAssetsToCloudinary({
+      imagePath: tempImagePath,
+      videoPath: tempVideoPath,
+      existingImageUrl: post.imageUrl,
+      existingImagePublicId: post.cloudinaryPublicId,
+    });
 
-      imageUrl = imgUpload.secure_url;
-      videoUrl = vidUpload.secure_url;
-      storage.updatePost(postId, {
-        imageUrl,
-        cloudinaryPublicId: imgUpload.public_id,
-        videoUrl,
-        cloudinaryVideoPublicId: vidUpload.public_id,
-        mediaType: "reel",
-        aspectRatio: "9:16",
-        durationSeconds: REEL_DURATION_SECONDS,
-      });
-    }
+    const videoUrl = mediaUpload.videoUrl;
+    cloudinaryVideoPublicId = mediaUpload.cloudinaryVideoPublicId;
+
+    storage.updatePost(postId, {
+      imageUrl: mediaUpload.imageUrl,
+      cloudinaryPublicId: mediaUpload.cloudinaryPublicId,
+      videoUrl,
+      cloudinaryVideoPublicId,
+      mediaType: "reel",
+      aspectRatio: "9:16",
+      durationSeconds: REEL_DURATION_SECONDS,
+    });
 
     const fbCaption = buildReelCaption(post.quoteText, post.author, post.theme, post.source);
 
-    // Publish to Facebook Reels
-    const fbResult = await postReelToFacebook(tempVideoPath, fbCaption);
+    // Publish to Facebook Reels from Cloudinary URL
+    const fbResult = await postReelToFacebook(videoUrl, fbCaption);
+
+    if (igEnabled && videoUrl) {
+      await postToInstagram(videoUrl, fbCaption, { isVideo: true });
+    }
 
     const updatedPost = storage.updatePost(postId, {
       status: "published",
@@ -371,6 +429,8 @@ async function retryPost(postId, onProgress = null) {
     storage.updateSchedulerState({ lastFailPostId: postId });
     throw err;
   } finally {
+    await cleanupCloudinaryVideo(postId, cloudinaryVideoPublicId);
+
     [tempImagePath, tempVideoPath].forEach((filePath) => {
       if (filePath && fs.existsSync(filePath)) {
         try { fs.unlinkSync(filePath); } catch (_) { }

@@ -518,5 +518,25 @@
     "hasEmbedding": true,
     "createdAt": "2026-12-02T08:16:18.692Z",
     "updatedAt": "2026-12-02T08:16:38.863Z"
+  },
+  {
+    "id": "quote_1796199974396_jiif7",
+    "text": "Do not pity the dead, Harry. Pity the living, and, above all those who live without love.",
+    "normalizedText": "do not pity the dead harry pity the living and above all those who live without love",
+    "author": "J.K. Rowling",
+    "citation": "Quotes Archive",
+    "theme": "Human nature",
+    "source": "research",
+    "sourceSite": "Quotes.toScrape",
+    "sourceUrl": "https://quotes.toscrape.com/page/7/",
+    "verificationStatus": "verified",
+    "discoveredAt": "2026-12-02T08:26:14.394Z",
+    "status": "published",
+    "similarityScore": null,
+    "rejectionReason": null,
+    "matchedQuoteId": null,
+    "hasEmbedding": true,
+    "createdAt": "2026-12-02T08:26:14.412Z",
+    "updatedAt": "2026-12-02T08:26:31.998Z"
   }
 ]

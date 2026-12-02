@@ -446,12 +446,12 @@ function validateEnglishQuotation(text) {
   // Strip outer quotes if wrapped
   clean = clean.replace(/^["'“‘]+|["'”’]+$/g, "").trim();
 
-  // 1. Length validation (short & punchy so readers finish easily on 3s Reels)
+  // 1. Length validation (short/medium preferred; longer quotes up to 380 chars also acceptable when clear)
   if (clean.length < 25) {
     return { valid: false, reason: `Too short (${clean.length} chars)` };
   }
-  if (clean.length > 220) {
-    return { valid: false, reason: `Too long for fast 3s reading (${clean.length} chars)` };
+  if (clean.length > 380) {
+    return { valid: false, reason: `Too long for 5s Reel readability (${clean.length} chars)` };
   }
 
   // Reject archaic / Shakespearean English hard for everyday readers
@@ -535,7 +535,7 @@ Candidate Text: "${quoteText}"
 
 STRICT EVALUATION CRITERIA:
 1. Is the text written 100% entirely in the English language? (REJECT if Greek, Chinese, Latin, Japanese, French, transliterated, or mixed-language).
-2. SIMPLE GLOBAL ENGLISH CHECK (CRITICAL): Is the quote written in CLEAR, SIMPLE, MODERN ENGLISH that an everyday audience in India and worldwide can read and understand immediately in 2-3 seconds? (REJECT difficult academic/archaic vocabulary such as "superfluous", "avarice", "hubris", "baseness", "vicissitude", "ignoble", "rapidity", "esteem", "obligations", old Victorian phrasing, or confusing complex sentences).
+2. SIMPLE GLOBAL ENGLISH CHECK (CRITICAL): Is the quote written in CLEAR, SIMPLE, MODERN ENGLISH that an everyday audience in India and worldwide can understand easily on a 5-second Reel? Longer multi-sentence quotes ARE acceptable sometimes as long as the words stay simple and clear. (REJECT difficult academic/archaic vocabulary such as "superfluous", "avarice", "hubris", "baseness", "vicissitude", "ignoble", "rapidity", "esteem", "obligations", old Victorian phrasing, or confusing complex sentences).
 3. Is the text an ACTUAL meaningful quotation (philosophical, motivational, strategic, psychological, literary, or anime/manga character wisdom)? (REJECT if it is a webpage title, book description, editorial comment, URL, bibliography, or footnote).
 4. Is it a complete, coherent sentence/thought? (REJECT if truncated fragment or casual filler dialogue like "Let's go eat ramen!").
 ${isAnimeOrFiction
@@ -1209,6 +1209,14 @@ async function findAndVerifyResearchQuote(requestedTheme = null) {
 
   // Shuffle candidates to avoid source bias
   pool.sort(() => 0.5 - Math.random());
+
+  // ~75% of the time prefer crisp short/medium quotes first while falling back to longer ones;
+  // ~25% of the time leave long quotes (201-380 chars) mixed freely so longer quotes appear sometimes, not always.
+  if (Math.random() >= 0.25) {
+    const shortPool = pool.filter((c) => (c.text || "").trim().length <= 200);
+    const longPool = pool.filter((c) => (c.text || "").trim().length > 200);
+    pool.splice(0, pool.length, ...shortPool, ...longPool);
+  }
 
   // Iterate candidates through Multi-Layered Validation (Local first -> AI -> Embeddings)
   let selectedCandidate = null;

@@ -3,7 +3,7 @@
  * Standalone PWA Shell & Network-First Cache Strategy
  */
 
-const CACHE_NAME = "ew-pwa-v8";
+const CACHE_NAME = "ew-pwa-v9";
 
 const PRECACHE_ASSETS = [
   "/",

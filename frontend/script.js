@@ -599,7 +599,7 @@ function renderPostCard(post) {
   const safeQuoteAttr = escapeHtml(post.quoteText).replace(/"/g, "&quot;");
   const safeVideoUrl = escapeHtml(post.videoUrl || "");
   const safeImageUrl = escapeHtml(post.imageUrl || "");
-  const reelSec = post.durationSeconds || 3;
+  const reelSec = post.durationSeconds || 5;
 
   return `
     <div class="post-card" id="post-${post.id}">
