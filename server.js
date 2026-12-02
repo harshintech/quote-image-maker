@@ -14,6 +14,59 @@ const PORT = process.env.PORT || 3000;
 
 app.use(express.json());
 
+// Prevent transient background network/API rejections from crashing the Render process
+process.on("unhandledRejection", (reason) => {
+  console.error("[Process] Unhandled Rejection:", reason);
+});
+process.on("uncaughtException", (err) => {
+  console.error("[Process] Uncaught Exception:", err);
+});
+
+// In-memory async job registry (eliminates Render 30s HTTP proxy timeouts)
+const publishJobs = new Map();
+
+function startBackgroundJob(type, runnerFn) {
+  const jobId = `job_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+  const job = {
+    id: jobId,
+    type,
+    status: "processing",
+    stage: "Queued...",
+    post: null,
+    error: null,
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+  };
+  publishJobs.set(jobId, job);
+
+  // Clean up jobs older than 30 minutes
+  const cutoff = Date.now() - 30 * 60 * 1000;
+  for (const [k, v] of publishJobs.entries()) {
+    if (v.createdAt < cutoff) publishJobs.delete(k);
+  }
+
+  const onProgress = (stageMsg) => {
+    job.stage = stageMsg;
+    job.updatedAt = Date.now();
+  };
+
+  setImmediate(async () => {
+    try {
+      const post = await runnerFn(onProgress);
+      job.status = "completed";
+      job.stage = "Published Reel to Facebook!";
+      job.post = post;
+      job.updatedAt = Date.now();
+    } catch (err) {
+      job.status = "failed";
+      job.error = err.message || "Publishing job failed.";
+      job.updatedAt = Date.now();
+    }
+  });
+
+  return job;
+}
+
 /**
  * Optional Dashboard PIN protection for cloud deployments.
  * Active ONLY when process.env.DASHBOARD_PIN is configured in .env;
@@ -110,53 +163,79 @@ app.post("/api/preview-frame", requireDashboardPin, async (req, res) => {
   }
 });
 
-// Button A: Publish My Own Quote
-app.post("/api/publish/user-quote", requireDashboardPin, async (req, res) => {
+// Render Health Check Endpoint
+app.get("/api/health", (req, res) => {
+  res.json({
+    ok: true,
+    uptimeSeconds: Math.round(process.uptime()),
+    busy: publisher.isLockBusy(),
+  });
+});
+
+// Job Status Polling Endpoint (Render timeout-proof)
+app.get("/api/jobs/:jobId", (req, res) => {
+  const job = publishJobs.get(req.params.jobId);
+  if (!job) {
+    return res.status(404).json({
+      success: false,
+      error: "Job not found or server restarted. Check Post History for status.",
+    });
+  }
+  res.json({ success: true, job });
+});
+
+// Button A: Publish My Own Quote (Async 202 for Render compatibility)
+app.post("/api/publish/user-quote", requireDashboardPin, (req, res) => {
   try {
     const { quote } = req.body;
     if (!quote || !quote.trim()) {
       return res.status(400).json({ success: false, error: "Please enter a quote before publishing." });
     }
+    if (publisher.isLockBusy()) {
+      return res.status(409).json({ success: false, error: "Another publishing job is already in progress. Please wait a moment." });
+    }
 
-    const post = await publisher.publishUserQuote(quote);
-    res.json({ success: true, post });
+    const job = startBackgroundJob("user_written", (onProgress) =>
+      publisher.publishUserQuote(quote, onProgress)
+    );
+    res.status(202).json({ success: true, async: true, jobId: job.id, status: job.status });
   } catch (err) {
-    res.status(500).json({
-      success: false,
-      error: err.message,
-      fbDetails: err.fbDetails || null,
-    });
+    res.status(500).json({ success: false, error: err.message });
   }
 });
 
-// Button B: Generate & Publish Quote (AI Generated)
-app.post("/api/publish/generate-quote", requireDashboardPin, async (req, res) => {
+// Button B: Generate & Publish Quote (AI Generated — Async 202 for Render compatibility)
+app.post("/api/publish/generate-quote", requireDashboardPin, (req, res) => {
   try {
     const { theme } = req.body;
-    const post = await publisher.generateAndPublishQuote(theme || null);
-    res.json({ success: true, post });
+    if (publisher.isLockBusy()) {
+      return res.status(409).json({ success: false, error: "Another publishing job is already in progress. Please wait a moment." });
+    }
+
+    const job = startBackgroundJob("manual_ai", (onProgress) =>
+      publisher.generateAndPublishQuote(theme || null, onProgress)
+    );
+    res.status(202).json({ success: true, async: true, jobId: job.id, status: job.status });
   } catch (err) {
-    res.status(500).json({
-      success: false,
-      error: err.message,
-      fbDetails: err.fbDetails || null,
-    });
+    res.status(500).json({ success: false, error: err.message });
   }
 });
 
-// Manual Action 3: Find From Internet & Publish Now (Internet Research)
-app.post("/api/publish/find-internet-quote", requireDashboardPin, async (req, res) => {
+// Manual Action 3: Find From Internet & Publish Now (Async 202 for Render compatibility)
+app.post("/api/publish/find-internet-quote", requireDashboardPin, (req, res) => {
   try {
     const { theme } = req.body;
-    const post = await publisher.findFromInternetAndPublish(theme || null);
-    res.json({ success: true, post });
+    if (publisher.isLockBusy()) {
+      return res.status(409).json({ success: false, error: "Another publishing job is currently in progress. Please wait a moment." });
+    }
+
+    const job = startBackgroundJob("research", (onProgress) =>
+      publisher.findFromInternetAndPublish(theme || null, onProgress)
+    );
+    res.status(202).json({ success: true, async: true, jobId: job.id, status: job.status });
   } catch (err) {
     console.error("Error in /api/publish/find-internet-quote:", err.message);
-    res.status(500).json({
-      success: false,
-      error: err.message,
-      fbDetails: err.fbDetails || null,
-    });
+    res.status(500).json({ success: false, error: err.message });
   }
 });
 
@@ -212,12 +291,23 @@ app.get("/api/posts", (req, res) => {
   }
 });
 
-// Retry a failed post
-app.post("/api/posts/:id/retry", requireDashboardPin, async (req, res) => {
+// Retry a failed post (Async 202 for Render compatibility)
+app.post("/api/posts/:id/retry", requireDashboardPin, (req, res) => {
   try {
     const { id } = req.params;
-    const post = await publisher.retryPost(id);
-    res.json({ success: true, post });
+    const existing = storage.getPostById(id);
+    if (!existing) {
+      return res.status(404).json({ success: false, error: `Post #${id} not found.` });
+    }
+    if (existing.status === "published") {
+      return res.status(400).json({ success: false, error: `Post #${id} is already published.` });
+    }
+    if (publisher.isLockBusy()) {
+      return res.status(409).json({ success: false, error: "Another publishing job is currently active. Please wait a moment." });
+    }
+
+    const job = startBackgroundJob("retry", (onProgress) => publisher.retryPost(id, onProgress));
+    res.status(202).json({ success: true, async: true, jobId: job.id, status: job.status });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }

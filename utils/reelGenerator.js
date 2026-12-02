@@ -3,7 +3,15 @@ const path = require("path");
 const { execFile } = require("child_process");
 const { generateQuoteImage } = require("./imageGenerator");
 
-const REEL_DURATION_SECONDS = 3;
+let ffmpegBinary = "ffmpeg";
+try {
+  const staticPath = require("ffmpeg-static");
+  if (staticPath && fs.existsSync(staticPath)) {
+    ffmpegBinary = staticPath;
+  }
+} catch (_) {}
+
+const REEL_DURATION_SECONDS = 5;
 const REEL_WIDTH = 1080;
 const REEL_HEIGHT = 1920;
 
@@ -13,7 +21,7 @@ if (!fs.existsSync(reelsDir)) {
 }
 
 /**
- * Generates a 3-second silent (no song) 9:16 (1080x1920) MP4 Reel from a quote and optional author.
+ * Generates a 5-second silent (no song) 9:16 (1080x1920) MP4 Reel from a quote and optional author.
  * Includes a blank silent stereo AAC-LC 48kHz audio track so Facebook Graph API /video_reels
  * processes the container cleanly without failing on missing audio stream.
  *
@@ -31,7 +39,7 @@ async function generateQuoteReel({ quoteText, author = null, id = null }) {
   // Step 1: Render 9:16 centered PNG frame
   await generateQuoteImage(quoteText, imagePath, author);
 
-  // Step 2: Encode 3-second 9:16 H.264 MP4 with 0.35s fade-in and silent AAC-LC audio stream (no song)
+  // Step 2: Encode 5-second 9:16 H.264 MP4 with 0.5s fade-in and silent AAC-LC audio stream (no song)
   const ffmpegArgs = [
     "-y",
     "-loop", "1",
@@ -40,10 +48,12 @@ async function generateQuoteReel({ quoteText, author = null, id = null }) {
     "-f", "lavfi",
     "-t", String(REEL_DURATION_SECONDS),
     "-i", "anullsrc=channel_layout=stereo:sample_rate=48000",
-    "-vf", "fade=t=in:st=0:d=0.35",
+    "-vf", "fade=t=in:st=0:d=0.5",
     "-c:v", "libx264",
     "-tune", "stillimage",
-    "-preset", "fast",
+    "-preset", "veryfast",
+    "-crf", "23",
+    "-threads", "2",
     "-pix_fmt", "yuv420p",
     "-r", "30",
     "-g", "60",
@@ -52,14 +62,15 @@ async function generateQuoteReel({ quoteText, author = null, id = null }) {
     "-ar", "48000",
     "-ac", "2",
     "-shortest",
+    "-max_muxing_queue_size", "1024",
     "-movflags", "+faststart",
     videoPath,
   ];
 
   await new Promise((resolve, reject) => {
-    execFile("ffmpeg", ffmpegArgs, { maxBuffer: 10 * 1024 * 1024 }, (err, stdout, stderr) => {
+    execFile(ffmpegBinary, ffmpegArgs, { maxBuffer: 10 * 1024 * 1024, timeout: 45000 }, (err, stdout, stderr) => {
       if (err) {
-        return reject(new Error(`FFmpeg Reel encoding failed: ${stderr || err.message}`));
+        return reject(new Error(`FFmpeg Reel encoding failed (${ffmpegBinary}): ${stderr || err.message}`));
       }
       resolve();
     });

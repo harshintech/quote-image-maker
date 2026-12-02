@@ -498,5 +498,25 @@
     "hasEmbedding": true,
     "createdAt": "2026-12-02T07:30:35.559Z",
     "updatedAt": "2026-12-02T07:30:56.597Z"
+  },
+  {
+    "id": "quote_1796199378676_42m47",
+    "text": "Most people judge men only by success or by fortune.",
+    "normalizedText": "most people judge men only by success or by fortune",
+    "author": "François de La Rochefoucauld",
+    "citation": "François de La Rochefoucauld Verified Writings",
+    "theme": "Dark psychology",
+    "source": "research",
+    "sourceSite": "Wikiquote",
+    "sourceUrl": "https://en.wikiquote.org/wiki/Fran%C3%A7ois_de_La_Rochefoucauld",
+    "verificationStatus": "verified",
+    "discoveredAt": "2026-12-02T08:16:18.673Z",
+    "status": "published",
+    "similarityScore": null,
+    "rejectionReason": null,
+    "matchedQuoteId": null,
+    "hasEmbedding": true,
+    "createdAt": "2026-12-02T08:16:18.692Z",
+    "updatedAt": "2026-12-02T08:16:38.863Z"
   }
 ]

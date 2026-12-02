@@ -20,6 +20,10 @@ function acquireLock() {
   return true;
 }
 
+function isLockBusy() {
+  return isPublishingMutex;
+}
+
 /**
  * Builds targeted Reels caption with optional author attribution & theme hashtags.
  * Preserves user-written quotes verbatim without extra hashtags.
@@ -86,7 +90,13 @@ async function publishQuote({
   scheduledTime = null,
   theme = null,
   researchMeta = null,
+  onProgress = null,
 }) {
+  const report = (msg) => {
+    if (typeof onProgress === "function") {
+      try { onProgress(msg); } catch (_) {}
+    }
+  };
   if (!quoteText || !quoteText.trim()) {
     throw new Error("Quote text cannot be empty.");
   }
@@ -150,8 +160,9 @@ async function publishQuote({
 
   try {
     console.log(`[Publisher] Starting 9:16 ${REEL_DURATION_SECONDS}s Reel job for post #${post.id} (Source: ${source}, Author: ${cleanAuthor || "N/A"})...`);
+    report(`Encoding 9:16 ${REEL_DURATION_SECONDS}s silent Reel video...`);
 
-    // Step 1: Generate 9:16 (1080x1920) centered quote frame + 3s silent MP4 Reel
+    // Step 1: Generate 9:16 (1080x1920) centered quote frame + 5s silent MP4 Reel
     const reelResult = await generateQuoteReel({
       quoteText: cleanQuote,
       author: cleanAuthor,
@@ -162,6 +173,7 @@ async function publishQuote({
     console.log(`[Publisher] ✅ 9:16 ${REEL_DURATION_SECONDS}s Reel generated at: ${tempVideoPath}`);
 
     // Step 2: Upload thumbnail image & MP4 Reel video to Cloudinary
+    report("Uploading 9:16 Reel to Cloudinary...");
     console.log("[Publisher] Uploading 9:16 frame & Reel video to Cloudinary...");
     const [imgUploadResult, videoUploadResult] = await Promise.all([
       cloudinary.uploader.upload(tempImagePath, {
@@ -192,6 +204,7 @@ async function publishQuote({
     });
 
     // Step 3: Upload silent Reel to Facebook Page "Everytime Winning" via Graph API /video_reels
+    report("Uploading Reel to Facebook Page 'Everytime Winning'...");
     console.log(`[Publisher] Uploading ${REEL_DURATION_SECONDS}s silent Reel to Facebook Page 'Everytime Winning'...`);
     const fbCaption = buildReelCaption(cleanQuote, cleanAuthor, theme || (researchMeta && researchMeta.theme), source);
     const fbResult = await postReelToFacebook(tempVideoPath, fbCaption);
@@ -261,7 +274,7 @@ async function publishQuote({
 /**
  * Retries a failed Reel post safely without creating duplicates
  */
-async function retryPost(postId) {
+async function retryPost(postId, onProgress = null) {
   const post = storage.getPostById(postId);
   if (!post) {
     throw new Error(`Post #${postId} not found.`);
@@ -370,12 +383,13 @@ async function retryPost(postId) {
 /**
  * Unified entry point for Button B: Generate & Publish
  */
-async function generateAndPublishQuote(preferredTheme = null) {
+async function generateAndPublishQuote(preferredTheme = null, onProgress = null) {
   if (!acquireLock()) {
     throw new Error("Another publishing job is already in progress. Please wait a moment.");
   }
 
   try {
+    if (typeof onProgress === "function") onProgress("1/4 Generating unique simple-English quote...");
     // 1. Generate unique quote
     const { quote, theme, quoteRecord } = await quoteService.generateUniqueQuote(
       preferredTheme,
@@ -388,6 +402,7 @@ async function generateAndPublishQuote(preferredTheme = null) {
       source: "manual_ai",
       theme: theme,
       quoteId: quoteRecord.id,
+      onProgress,
     });
 
     return post;
@@ -399,7 +414,7 @@ async function generateAndPublishQuote(preferredTheme = null) {
 /**
  * Unified entry point for Button A: Publish My Quote
  */
-async function publishUserQuote(quoteText) {
+async function publishUserQuote(quoteText, onProgress = null) {
   if (!quoteText || !quoteText.trim()) {
     throw new Error("Please enter a quote before publishing.");
   }
@@ -412,6 +427,7 @@ async function publishUserQuote(quoteText) {
     const post = await publishQuote({
       quoteText: quoteText.trim(),
       source: "user_written",
+      onProgress,
     });
 
     return post;
@@ -430,13 +446,14 @@ async function publishUserQuote(quoteText) {
  * @param {string} [preferredTheme] - Optional user-selected theme
  * @returns {Promise<object>} The published post record
  */
-async function findFromInternetAndPublish(preferredTheme = null) {
+async function findFromInternetAndPublish(preferredTheme = null, onProgress = null) {
   if (!acquireLock()) {
     throw new Error("Another publishing job is currently in progress. Please wait a moment.");
   }
 
   try {
     console.log(`[Publisher] 🌐 'Find From Internet & Publish Now' triggered (Theme: ${preferredTheme || "Auto-Rotate"})...`);
+    if (typeof onProgress === "function") onProgress("1/4 Searching Wikiquote, Animechan & quote sites...");
 
     // 1. Search internet and verify authentic quote
     const researchResult = await researchService.findAndVerifyResearchQuote(preferredTheme);
@@ -444,6 +461,7 @@ async function findFromInternetAndPublish(preferredTheme = null) {
       throw new Error("Unable to retrieve an authentic verified quote from internet sources.");
     }
 
+    if (typeof onProgress === "function") onProgress(`2/4 Quote verified! Creating 9:16 ${REEL_DURATION_SECONDS}s silent Reel...`);
     const { quote, author, theme, quoteRecord, researchMeta } = researchResult;
 
     // 2. Publish to Facebook immediately
@@ -454,6 +472,7 @@ async function findFromInternetAndPublish(preferredTheme = null) {
       theme: theme,
       quoteId: quoteRecord.id,
       researchMeta: researchMeta,
+      onProgress,
     });
 
     console.log(`[Publisher] ✅ 'Find From Internet & Publish Now' completed successfully! Post #${post.id}`);
@@ -471,4 +490,5 @@ module.exports = {
   findFromInternetAndPublish,
   acquireLock,
   releaseLock,
+  isLockBusy,
 };

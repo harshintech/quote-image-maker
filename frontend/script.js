@@ -40,6 +40,50 @@ async function protectedPost(url, bodyObj = null) {
   return res;
 }
 
+/**
+ * Safely parses JSON from fetch Response even if Render returns an empty body or HTML 502/504 page.
+ */
+async function safeReadJson(res) {
+  const rawText = await res.text();
+  if (!rawText || !rawText.trim()) {
+    throw new Error(`Server returned an empty response (HTTP ${res.status}). It may be waking up or timed out — please check Post History.`);
+  }
+  try {
+    return JSON.parse(rawText);
+  } catch (_) {
+    throw new Error(`Server returned invalid response (HTTP ${res.status}). Check Render logs or Post History.`);
+  }
+}
+
+/**
+ * Polls an async publishing job (/api/jobs/:jobId) until completed or failed.
+ */
+async function pollPublishJob(jobId, onStage = null) {
+  const maxPolls = 120; // up to 3 minutes
+  for (let i = 0; i < maxPolls; i++) {
+    await new Promise((r) => setTimeout(r, 1500));
+    const pollRes = await fetch(`/api/jobs/${encodeURIComponent(jobId)}`);
+    const pollData = await safeReadJson(pollRes);
+
+    if (!pollRes.ok || !pollData.success) {
+      throw new Error(pollData.error || "Lost connection to publishing job.");
+    }
+
+    const job = pollData.job;
+    if (onStage && job.stage) {
+      onStage(job.stage);
+    }
+
+    if (job.status === "completed") {
+      return job.post;
+    }
+    if (job.status === "failed") {
+      throw new Error(job.error || "Publishing failed.");
+    }
+  }
+  throw new Error("Publishing is still taking longer than expected. Please refresh Post History in a moment.");
+}
+
 // ==========================================================================
 // Initialization
 // ==========================================================================
@@ -86,7 +130,7 @@ async function checkFacebookConnection() {
 
   try {
     const res = await fetch("/api/status/facebook");
-    const data = await res.json();
+    const data = await safeReadJson(res);
 
     if (data.success && data.connected) {
       dot.className = "status-indicator live";
@@ -107,7 +151,7 @@ async function checkFacebookConnection() {
 async function loadSchedulerStatus(silent = false) {
   try {
     const res = await fetch("/api/scheduler");
-    const json = await res.json();
+    const json = await safeReadJson(res);
 
     if (!json.success || !json.data) return;
 
@@ -228,7 +272,7 @@ async function toggleScheduler(forcedState) {
     }
 
     const res = await protectedPost("/api/scheduler/toggle", payload);
-    const data = await res.json();
+    const data = await safeReadJson(res);
 
     if (data.success) {
       showToast(
@@ -269,7 +313,8 @@ async function previewOwnQuoteFrame() {
 
   try {
     const res = await protectedPost("/api/preview-frame", { quote });
-    const data = await res.json();
+    const data = await safeReadJson(res);
+
     if (!res.ok || !data.success) {
       throw new Error(data.error || "Failed to generate preview.");
     }
@@ -305,14 +350,19 @@ async function publishOwnQuote() {
 
   try {
     const res = await protectedPost("/api/publish/user-quote", { quote });
-
-    const data = await res.json();
+    const data = await safeReadJson(res);
 
     if (!res.ok || !data.success) {
       throw new Error(data.error || "Failed to publish Reel.");
     }
 
-    showToast("3s 9:16 Reel uploaded to Facebook successfully! 🎉", "success");
+    if (data.async && data.jobId) {
+      await pollPublishJob(data.jobId, (stage) => {
+        btn.innerHTML = `<span class="spinner-small"></span> ${escapeHtml(stage)}`;
+      });
+    }
+
+    showToast("5s 9:16 Reel uploaded to Facebook successfully! 🎉", "success");
     input.value = "";
     updateUserQuoteCount();
 
@@ -345,28 +395,20 @@ async function generateAndPublishAIQuote() {
   isSubmitting = true;
   btn.disabled = true;
   progressBox.style.display = "flex";
-  progressText.innerText = "1/4 Generating unique philosophical quote...";
-
-  // Simulated progress steps for better user feedback
-  const stepTimer1 = setTimeout(() => {
-    progressText.innerText = "2/4 Verifying semantic uniqueness & anti-duplicate check...";
-  }, 2200);
-
-  const stepTimer2 = setTimeout(() => {
-    progressText.innerText = "3/4 Encoding 9:16 3s silent Reel & uploading to Cloudinary...";
-  }, 4500);
-
-  const stepTimer3 = setTimeout(() => {
-    progressText.innerText = "4/4 Uploading Reel to Facebook Page 'Everytime Winning'...";
-  }, 7500);
+  progressText.innerText = "1/4 Generating unique simple-English quote...";
 
   try {
     const res = await protectedPost("/api/publish/generate-quote", { theme: selectedTheme || null });
-
-    const data = await res.json();
+    const data = await safeReadJson(res);
 
     if (!res.ok || !data.success) {
       throw new Error(data.error || "Failed to generate & publish Reel.");
+    }
+
+    if (data.async && data.jobId) {
+      await pollPublishJob(data.jobId, (stage) => {
+        progressText.innerText = stage;
+      });
     }
 
     showToast("AI Quote 9:16 Reel published to Facebook successfully! 🎉", "success");
@@ -377,10 +419,6 @@ async function generateAndPublishAIQuote() {
   } catch (err) {
     showToast(err.message, "error", 7000);
   } finally {
-    clearTimeout(stepTimer1);
-    clearTimeout(stepTimer2);
-    clearTimeout(stepTimer3);
-
     progressBox.style.display = "none";
     isSubmitting = false;
     btn.disabled = false;
@@ -405,30 +443,24 @@ async function findFromInternetAndPublish() {
   isSubmitting = true;
   btn.disabled = true;
   if (progressBox) progressBox.style.display = "flex";
-  if (progressText) progressText.innerText = "1/4 Searching Wikiquote & Goodreads for authentic quotes...";
-
-  const stepTimer1 = setTimeout(() => {
-    if (progressText) progressText.innerText = "2/4 Verifying author attribution & checking historical archives...";
-  }, 2200);
-
-  const stepTimer2 = setTimeout(() => {
-    if (progressText) progressText.innerText = "3/4 Checking duplicates & encoding 9:16 3s silent Reel...";
-  }, 4800);
-
-  const stepTimer3 = setTimeout(() => {
-    if (progressText) progressText.innerText = "4/4 Uploading Reel to Facebook Page 'Everytime Winning'...";
-  }, 7800);
+  if (progressText) progressText.innerText = "1/4 Searching Wikiquote, Animechan & quote sites...";
 
   try {
     const res = await protectedPost("/api/publish/find-internet-quote", { theme: selectedTheme || null });
-
-    const data = await res.json();
+    const data = await safeReadJson(res);
 
     if (!res.ok || !data.success) {
       throw new Error(data.error || "Failed to find and publish Reel.");
     }
 
-    const authorName = data.post && data.post.author ? `by ${data.post.author}` : "from internet";
+    let finalPost = data.post;
+    if (data.async && data.jobId) {
+      finalPost = await pollPublishJob(data.jobId, (stage) => {
+        if (progressText) progressText.innerText = stage;
+      });
+    }
+
+    const authorName = finalPost && finalPost.author ? `by ${finalPost.author}` : "from internet";
     showToast(`Published 9:16 Reel ${authorName} to Facebook! 🎉`, "success", 5000);
 
     // Reload history & scheduler
@@ -437,10 +469,6 @@ async function findFromInternetAndPublish() {
   } catch (err) {
     showToast(err.message, "error", 7000);
   } finally {
-    clearTimeout(stepTimer1);
-    clearTimeout(stepTimer2);
-    clearTimeout(stepTimer3);
-
     if (progressBox) progressBox.style.display = "none";
     isSubmitting = false;
     btn.disabled = false;
@@ -480,7 +508,7 @@ async function loadPosts() {
     if (dateVal) url += `&date=${encodeURIComponent(dateVal)}`;
 
     const res = await fetch(url);
-    const json = await res.json();
+    const json = await safeReadJson(res);
 
     if (!json.success) return;
 
@@ -683,13 +711,19 @@ async function retryFailedPost(postId) {
 
   try {
     const res = await protectedPost(`/api/posts/${postId}/retry`);
-    const data = await res.json();
+    const data = await safeReadJson(res);
 
     if (!res.ok || !data.success) {
       throw new Error(data.error || "Retry failed.");
     }
 
-    showToast("Post retried and published successfully! 🎉", "success");
+    if (data.async && data.jobId) {
+      await pollPublishJob(data.jobId, (stage) => {
+        if (retryBtn) retryBtn.innerText = stage.slice(0, 28);
+      });
+    }
+
+    showToast("Reel retried and published successfully! 🎉", "success");
     loadPosts();
     loadSchedulerStatus();
   } catch (err) {
@@ -727,7 +761,7 @@ async function loadAuditLogs() {
 
   try {
     const res = await fetch("/api/quotes?limit=30");
-    const json = await res.json();
+    const json = await safeReadJson(res);
 
     if (!json.success || !json.quotes || json.quotes.length === 0) {
       list.innerHTML = `<div class="empty-state">No quotes logged yet.</div>`;
