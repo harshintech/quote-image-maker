@@ -106,9 +106,12 @@ async function loadSchedulerStatus(silent = false) {
 
     // Metrics
     document.getElementById("statTodayPublished").innerText = data.todayPublishedCount;
+    const totalSlots = data.totalDailySlots || 8;
+    const totalEl = document.getElementById("statTotalSlots");
+    if (totalEl) totalEl.innerText = ` / ${totalSlots}`;
     document.getElementById("statRemainingSlots").innerText = `${data.remainingCount} slots remaining`;
 
-    const progressPct = Math.round((data.todayPublishedCount / (data.totalDailySlots || 5)) * 100);
+    const progressPct = Math.round((data.todayPublishedCount / totalSlots) * 100);
     document.getElementById("todayProgressBar").style.width = `${progressPct}%`;
 
     // Next Slot
@@ -250,7 +253,7 @@ async function publishOwnQuote() {
       throw new Error(data.error || "Failed to publish Reel.");
     }
 
-    showToast("5s 9:16 Reel uploaded to Facebook successfully! 🎉", "success");
+    showToast("3s 9:16 Reel uploaded to Facebook successfully! 🎉", "success");
     input.value = "";
     updateUserQuoteCount();
 
@@ -291,7 +294,7 @@ async function generateAndPublishAIQuote() {
   }, 2200);
 
   const stepTimer2 = setTimeout(() => {
-    progressText.innerText = "3/4 Encoding 9:16 5s silent Reel & uploading to Cloudinary...";
+    progressText.innerText = "3/4 Encoding 9:16 3s silent Reel & uploading to Cloudinary...";
   }, 4500);
 
   const stepTimer3 = setTimeout(() => {
@@ -354,7 +357,7 @@ async function findFromInternetAndPublish() {
   }, 2200);
 
   const stepTimer2 = setTimeout(() => {
-    if (progressText) progressText.innerText = "3/4 Checking duplicates & encoding 9:16 5s silent Reel...";
+    if (progressText) progressText.innerText = "3/4 Checking duplicates & encoding 9:16 3s silent Reel...";
   }, 4800);
 
   const stepTimer3 = setTimeout(() => {
@@ -517,12 +520,13 @@ function renderPostCard(post) {
   const safeQuoteAttr = escapeHtml(post.quoteText).replace(/"/g, "&quot;");
   const safeVideoUrl = escapeHtml(post.videoUrl || "");
   const safeImageUrl = escapeHtml(post.imageUrl || "");
+  const reelSec = post.durationSeconds || 3;
 
   return `
     <div class="post-card" id="post-${post.id}">
       <div class="post-card-thumb-wrapper" onclick="openImageModal('${safeImageUrl}', '${safeQuoteAttr}', '${escapeHtml(post.author || "")}', '${safeVideoUrl}')">
         ${imageTag}
-        ${(hasImage || hasVideo) ? `<span class="thumb-zoom-icon">${isReel ? "▶ 9:16 • 5s" : "🔍"}</span>` : ""}
+        ${(hasImage || hasVideo) ? `<span class="thumb-zoom-icon">${isReel ? `▶ 9:16 • ${reelSec}s` : "🔍"}</span>` : ""}
       </div>
 
       <div class="post-card-content">
@@ -530,7 +534,7 @@ function renderPostCard(post) {
           <div class="post-card-header">
             <span class="slot-badge ${statusBadgeClass}">${statusText}</span>
             <span class="badge-source ${sourceBadgeClass}">${sourceLabel}</span>
-            ${isReel ? `<span class="badge-source">9:16 Reel • 5s</span>` : ""}
+            ${isReel ? `<span class="badge-source">9:16 Reel • ${reelSec}s</span>` : ""}
           </div>
 
           <p class="post-quote-text">"${escapeHtml(post.quoteText)}"</p>
@@ -728,7 +732,7 @@ function openImageModal(imageUrl, caption, author = "", videoUrl = "") {
     modalImg.src = "";
     modalVid.style.display = "block";
     modalVid.src = videoUrl;
-    modalVid.play().catch(() => {});
+    modalVid.play().catch(() => { });
   } else {
     if (modalVid) {
       modalVid.pause();

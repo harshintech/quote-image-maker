@@ -100,7 +100,7 @@ async function generateQuoteImage(quote, outputPath, author = null) {
     try {
       const background = await loadImage(bgPath);
       ctx.drawImage(background, 0, 0, WIDTH, HEIGHT);
-    } catch (_) {}
+    } catch (_) { }
   }
 
   // Typography selection

@@ -130,7 +130,7 @@ function addPost(postData) {
     cloudinaryVideoPublicId: postData.cloudinaryVideoPublicId || null,
     mediaType: postData.mediaType || "reel",
     aspectRatio: postData.aspectRatio || "9:16",
-    durationSeconds: postData.durationSeconds || 5,
+    durationSeconds: postData.durationSeconds || 3,
     source: postData.source || "research", // 'research' | 'manual_ai' | 'user_written' | 'automatic'
     status: postData.status || "processing", // 'scheduled' | 'processing' | 'published' | 'failed' | 'cancelled'
     scheduledSlot: postData.scheduledSlot || null,
@@ -186,7 +186,7 @@ function recoverStaleProcessingPosts() {
 const DEFAULT_SCHEDULER_STATE = {
   isActive: true,
   timezone: "Asia/Kolkata",
-  scheduleTimes: ["09:30", "11:30", "15:00", "17:50", "20:00"],
+  scheduleTimes: ["01:00", "03:00", "05:00", "09:30", "11:30", "15:00", "17:50", "20:00"],
   slots: {}, // e.g. "2026-11-22_09:30": { id, date, time, status, postId, error, updatedAt }
   lastSuccessPostId: null,
   lastFailPostId: null,
@@ -195,8 +195,12 @@ const DEFAULT_SCHEDULER_STATE = {
 
 function getSchedulerState() {
   const state = readJsonFile(SCHEDULER_FILE, DEFAULT_SCHEDULER_STATE);
-  // Merge defaults in case new fields were added
-  return { ...DEFAULT_SCHEDULER_STATE, ...state };
+  // Merge defaults and keep scheduleTimes synced with current 8-slot configuration
+  return {
+    ...DEFAULT_SCHEDULER_STATE,
+    ...state,
+    scheduleTimes: DEFAULT_SCHEDULER_STATE.scheduleTimes,
+  };
 }
 
 function updateSchedulerState(updates) {

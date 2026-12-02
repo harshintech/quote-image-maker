@@ -2,6 +2,9 @@
   "isActive": true,
   "timezone": "Asia/Kolkata",
   "scheduleTimes": [
+    "01:00",
+    "03:00",
+    "05:00",
     "09:30",
     "11:30",
     "15:00",
@@ -162,9 +165,39 @@
       "postId": null,
       "error": null,
       "createdAt": "2026-12-02T04:49:21.280Z"
+    },
+    "2026-12-02_01:00": {
+      "id": "2026-12-02_01:00",
+      "date": "2026-12-02",
+      "time": "01:00",
+      "label": "1:00 AM",
+      "status": "missed",
+      "postId": null,
+      "error": null,
+      "createdAt": "2026-12-02T05:16:21.830Z"
+    },
+    "2026-12-02_03:00": {
+      "id": "2026-12-02_03:00",
+      "date": "2026-12-02",
+      "time": "03:00",
+      "label": "3:00 AM",
+      "status": "missed",
+      "postId": null,
+      "error": null,
+      "createdAt": "2026-12-02T05:16:21.832Z"
+    },
+    "2026-12-02_05:00": {
+      "id": "2026-12-02_05:00",
+      "date": "2026-12-02",
+      "time": "05:00",
+      "label": "5:00 AM",
+      "status": "missed",
+      "postId": null,
+      "error": null,
+      "createdAt": "2026-12-02T05:16:21.832Z"
     }
   },
-  "lastSuccessPostId": "post_1796187149270_c5c70",
+  "lastSuccessPostId": "post_1796188679165_00621",
   "lastFailPostId": null,
   "lastCheckTime": null
 }

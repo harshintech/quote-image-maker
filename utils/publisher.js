@@ -72,7 +72,7 @@ async function publishQuote({
     let embedding = null;
     try {
       embedding = await quoteService.getEmbedding(cleanQuote);
-    } catch (_) {}
+    } catch (_) { }
 
     const qRec = storage.addQuote({
       text: cleanQuote,
@@ -113,9 +113,9 @@ async function publishQuote({
   let cloudinaryVideoPublicId = null;
 
   try {
-    console.log(`[Publisher] Starting 9:16 5s Reel job for post #${post.id} (Source: ${source}, Author: ${cleanAuthor || "N/A"})...`);
+    console.log(`[Publisher] Starting 9:16 ${REEL_DURATION_SECONDS}s Reel job for post #${post.id} (Source: ${source}, Author: ${cleanAuthor || "N/A"})...`);
 
-    // Step 1: Generate 9:16 (1080x1920) centered quote frame + 5s silent MP4 Reel
+    // Step 1: Generate 9:16 (1080x1920) centered quote frame + 3s silent MP4 Reel
     const reelResult = await generateQuoteReel({
       quoteText: cleanQuote,
       author: cleanAuthor,
@@ -123,7 +123,7 @@ async function publishQuote({
     });
     tempImagePath = reelResult.imagePath;
     tempVideoPath = reelResult.videoPath;
-    console.log(`[Publisher] ✅ 9:16 5s Reel generated at: ${tempVideoPath}`);
+    console.log(`[Publisher] ✅ 9:16 ${REEL_DURATION_SECONDS}s Reel generated at: ${tempVideoPath}`);
 
     // Step 2: Upload thumbnail image & MP4 Reel video to Cloudinary
     console.log("[Publisher] Uploading 9:16 frame & Reel video to Cloudinary...");
@@ -155,8 +155,8 @@ async function publishQuote({
       durationSeconds: REEL_DURATION_SECONDS,
     });
 
-    // Step 3: Upload 5s silent Reel to Facebook Page "Everytime Winning" via Graph API /video_reels
-    console.log("[Publisher] Uploading 5s silent Reel to Facebook Page 'Everytime Winning'...");
+    // Step 3: Upload silent Reel to Facebook Page "Everytime Winning" via Graph API /video_reels
+    console.log(`[Publisher] Uploading ${REEL_DURATION_SECONDS}s silent Reel to Facebook Page 'Everytime Winning'...`);
     let fbCaption = cleanQuote;
     if (cleanAuthor) {
       fbCaption = `${cleanQuote}\n\n— ${cleanAuthor}\n\n#EverytimeWinning #Philosophy #Wisdom`;
@@ -276,9 +276,9 @@ async function retryPost(postId) {
         imageUrl
           ? Promise.resolve({ secure_url: imageUrl, public_id: post.cloudinaryPublicId })
           : cloudinary.uploader.upload(tempImagePath, {
-              folder: "everytime-winning-quotes",
-              resource_type: "image",
-            }),
+            folder: "everytime-winning-quotes",
+            resource_type: "image",
+          }),
         cloudinary.uploader.upload(tempVideoPath, {
           folder: "everytime-winning-reels",
           resource_type: "video",
@@ -330,7 +330,7 @@ async function retryPost(postId) {
   } finally {
     [tempImagePath, tempVideoPath].forEach((filePath) => {
       if (filePath && fs.existsSync(filePath)) {
-        try { fs.unlinkSync(filePath); } catch (_) {}
+        try { fs.unlinkSync(filePath); } catch (_) { }
       }
     });
     releaseLock();

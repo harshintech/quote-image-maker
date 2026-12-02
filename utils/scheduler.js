@@ -3,9 +3,12 @@ const quoteService = require("./quoteService");
 const researchService = require("./researchService");
 const publisher = require("./publisher");
 
-const SCHEDULE_TIMES = ["09:30", "11:30", "15:00", "17:50", "20:00"];
+const SCHEDULE_TIMES = ["01:00", "03:00", "05:00", "09:30", "11:30", "15:00", "17:50", "20:00"];
 
 const TIME_LABELS = {
+  "01:00": "1:00 AM",
+  "03:00": "3:00 AM",
+  "05:00": "5:00 AM",
   "09:30": "9:30 AM",
   "11:30": "11:30 AM",
   "15:00": "3:00 PM",
@@ -295,12 +298,12 @@ function getDashboardStatus() {
     }
   }
 
-  // If no more slots today, next is tomorrow at 9:30 AM
+  // If no more slots today, next is tomorrow at 1:00 AM
   if (!nextSlot) {
     nextSlot = {
-      label: "Tomorrow 9:30 AM",
-      time: "09:30",
-      minutesRemaining: 24 * 60 - currentTotalMinutes + timeToMinutes("09:30"),
+      label: "Tomorrow 1:00 AM",
+      time: "01:00",
+      minutesRemaining: 24 * 60 - currentTotalMinutes + timeToMinutes("01:00"),
     };
   }
 
@@ -348,7 +351,7 @@ function startScheduler() {
   storage.recoverStaleProcessingPosts();
 
   console.log("⏰ [Scheduler] Background Scheduler initiated (IST - Asia/Kolkata)");
-  console.log("⏰ [Scheduler] Schedule: 9:30 AM, 11:30 AM, 3:00 PM, 5:50 PM, 8:00 PM");
+  console.log("⏰ [Scheduler] Schedule (8 daily slots): 1:00 AM, 3:00 AM, 5:00 AM, 9:30 AM, 11:30 AM, 3:00 PM, 5:50 PM, 8:00 PM");
 
   // Run initial check
   tick();

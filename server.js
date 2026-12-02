@@ -313,5 +313,5 @@ scheduler.startScheduler();
 // Start express server
 app.listen(PORT, () => {
   console.log(`🚀 Everytime Winning Automation Server running at http://localhost:${PORT}`);
-  console.log(`📅 Scheduler initialized with 5 daily slots (IST - Asia/Kolkata)`);
+  console.log(`📅 Scheduler initialized with ${scheduler.SCHEDULE_TIMES.length} daily slots (IST - Asia/Kolkata)`);
 });

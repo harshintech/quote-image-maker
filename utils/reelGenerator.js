@@ -3,7 +3,7 @@ const path = require("path");
 const { execFile } = require("child_process");
 const { generateQuoteImage } = require("./imageGenerator");
 
-const REEL_DURATION_SECONDS = 5;
+const REEL_DURATION_SECONDS = 3;
 const REEL_WIDTH = 1080;
 const REEL_HEIGHT = 1920;
 
@@ -13,7 +13,7 @@ if (!fs.existsSync(reelsDir)) {
 }
 
 /**
- * Generates a 5-second silent (no song) 9:16 (1080x1920) MP4 Reel from a quote and optional author.
+ * Generates a 3-second silent (no song) 9:16 (1080x1920) MP4 Reel from a quote and optional author.
  * Includes a blank silent stereo AAC-LC 48kHz audio track so Facebook Graph API /video_reels
  * processes the container cleanly without failing on missing audio stream.
  *
