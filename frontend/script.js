@@ -235,7 +235,7 @@ async function publishOwnQuote() {
 
   isSubmitting = true;
   btn.disabled = true;
-  btn.innerHTML = `<span class="spinner-small"></span> Publishing to Facebook...`;
+  btn.innerHTML = `<span class="spinner-small"></span> Creating 9:16 Reel & Uploading...`;
 
   try {
     const res = await fetch("/api/publish/user-quote", {
@@ -247,10 +247,10 @@ async function publishOwnQuote() {
     const data = await res.json();
 
     if (!res.ok || !data.success) {
-      throw new Error(data.error || "Failed to publish quote.");
+      throw new Error(data.error || "Failed to publish Reel.");
     }
 
-    showToast("Quote published to Facebook successfully! 🎉", "success");
+    showToast("5s 9:16 Reel uploaded to Facebook successfully! 🎉", "success");
     input.value = "";
     updateUserQuoteCount();
 
@@ -291,11 +291,11 @@ async function generateAndPublishAIQuote() {
   }, 2200);
 
   const stepTimer2 = setTimeout(() => {
-    progressText.innerText = "3/4 Rendering dark canvas image & uploading to Cloudinary...";
+    progressText.innerText = "3/4 Encoding 9:16 5s silent Reel & uploading to Cloudinary...";
   }, 4500);
 
   const stepTimer3 = setTimeout(() => {
-    progressText.innerText = "4/4 Publishing to Facebook Page 'Everytime Winning'...";
+    progressText.innerText = "4/4 Uploading Reel to Facebook Page 'Everytime Winning'...";
   }, 7500);
 
   try {
@@ -308,10 +308,10 @@ async function generateAndPublishAIQuote() {
     const data = await res.json();
 
     if (!res.ok || !data.success) {
-      throw new Error(data.error || "Failed to generate & publish quote.");
+      throw new Error(data.error || "Failed to generate & publish Reel.");
     }
 
-    showToast("AI Quote published to Facebook successfully! 🎉", "success");
+    showToast("AI Quote 9:16 Reel published to Facebook successfully! 🎉", "success");
 
     // Reload history & scheduler
     loadPosts();
@@ -354,11 +354,11 @@ async function findFromInternetAndPublish() {
   }, 2200);
 
   const stepTimer2 = setTimeout(() => {
-    if (progressText) progressText.innerText = "3/4 Checking permanent duplicate database & generating image...";
+    if (progressText) progressText.innerText = "3/4 Checking duplicates & encoding 9:16 5s silent Reel...";
   }, 4800);
 
   const stepTimer3 = setTimeout(() => {
-    if (progressText) progressText.innerText = "4/4 Publishing to Facebook Page 'Everytime Winning'...";
+    if (progressText) progressText.innerText = "4/4 Uploading Reel to Facebook Page 'Everytime Winning'...";
   }, 7800);
 
   try {
@@ -371,11 +371,11 @@ async function findFromInternetAndPublish() {
     const data = await res.json();
 
     if (!res.ok || !data.success) {
-      throw new Error(data.error || "Failed to find and publish quote.");
+      throw new Error(data.error || "Failed to find and publish Reel.");
     }
 
     const authorName = data.post && data.post.author ? `by ${data.post.author}` : "from internet";
-    showToast(`Published research quote ${authorName} to Facebook! 🎉`, "success", 5000);
+    showToast(`Published 9:16 Reel ${authorName} to Facebook! 🎉`, "success", 5000);
 
     // Reload history & scheduler
     loadPosts();
@@ -506,19 +506,23 @@ function renderPostCard(post) {
     })
     : "—";
 
-  // Cloudinary image thumbnail or placeholder
+  // Cloudinary thumbnail or placeholder
   const hasImage = Boolean(post.imageUrl);
+  const hasVideo = Boolean(post.videoUrl);
+  const isReel = post.mediaType === "reel" || hasVideo;
   const imageTag = hasImage
-    ? `<img src="${post.imageUrl}" alt="Quote" class="post-card-thumb" loading="lazy" />`
-    : `<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#71717a;font-size:12px;">No Image</div>`;
+    ? `<img src="${post.imageUrl}" alt="Quote Reel" class="post-card-thumb" loading="lazy" />`
+    : `<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#71717a;font-size:12px;">No Preview</div>`;
 
   const safeQuoteAttr = escapeHtml(post.quoteText).replace(/"/g, "&quot;");
+  const safeVideoUrl = escapeHtml(post.videoUrl || "");
+  const safeImageUrl = escapeHtml(post.imageUrl || "");
 
   return `
     <div class="post-card" id="post-${post.id}">
-      <div class="post-card-thumb-wrapper" onclick="openImageModal('${post.imageUrl || ""}', '${safeQuoteAttr}', '${escapeHtml(post.author || "")}')">
+      <div class="post-card-thumb-wrapper" onclick="openImageModal('${safeImageUrl}', '${safeQuoteAttr}', '${escapeHtml(post.author || "")}', '${safeVideoUrl}')">
         ${imageTag}
-        ${hasImage ? `<span class="thumb-zoom-icon">🔍</span>` : ""}
+        ${(hasImage || hasVideo) ? `<span class="thumb-zoom-icon">${isReel ? "▶ 9:16 • 5s" : "🔍"}</span>` : ""}
       </div>
 
       <div class="post-card-content">
@@ -526,6 +530,7 @@ function renderPostCard(post) {
           <div class="post-card-header">
             <span class="slot-badge ${statusBadgeClass}">${statusText}</span>
             <span class="badge-source ${sourceBadgeClass}">${sourceLabel}</span>
+            ${isReel ? `<span class="badge-source">9:16 Reel • 5s</span>` : ""}
           </div>
 
           <p class="post-quote-text">"${escapeHtml(post.quoteText)}"</p>
@@ -579,8 +584,8 @@ function renderPostCard(post) {
               <div class="meta-row">
                 <span class="meta-key">Facebook:</span>
                 <span class="meta-val">
-                  <a href="https://facebook.com/${post.facebookPostId}" target="_blank" rel="noopener" class="fb-link">
-                    Post #${post.facebookPostId.split("_").pop()} ↗
+                  <a href="${isReel ? `https://www.facebook.com/reel/${post.facebookPostId}` : `https://facebook.com/${post.facebookPostId}`}" target="_blank" rel="noopener" class="fb-link">
+                    ${isReel ? "Reel" : "Post"} #${post.facebookPostId.split("_").pop()} ↗
                   </a>
                 </span>
               </div>
@@ -708,25 +713,49 @@ async function loadAuditLogs() {
 // ==========================================================================
 // Lightbox Modal
 // ==========================================================================
-function openImageModal(url, caption, author = "") {
-  if (!url) return;
+function openImageModal(imageUrl, caption, author = "", videoUrl = "") {
+  const mediaTarget = videoUrl || imageUrl;
+  if (!mediaTarget) return;
+
   const modal = document.getElementById("imageModal");
   const modalImg = document.getElementById("modalImage");
+  const modalVid = document.getElementById("modalVideo");
   const modalCap = document.getElementById("modalCaption");
   const modalLink = document.getElementById("modalExternalLink");
 
-  modalImg.src = url;
+  if (videoUrl && modalVid) {
+    modalImg.style.display = "none";
+    modalImg.src = "";
+    modalVid.style.display = "block";
+    modalVid.src = videoUrl;
+    modalVid.play().catch(() => {});
+  } else {
+    if (modalVid) {
+      modalVid.pause();
+      modalVid.src = "";
+      modalVid.style.display = "none";
+    }
+    modalImg.style.display = "block";
+    modalImg.src = imageUrl;
+  }
+
   if (caption) {
     modalCap.innerText = author ? `"${caption}"\n— ${author}` : `"${caption}"`;
   } else {
     modalCap.innerText = "";
   }
-  modalLink.href = url;
+  modalLink.href = mediaTarget;
   modal.classList.add("active");
 }
 
 function closeImageModal() {
-  document.getElementById("imageModal").classList.remove("active");
+  const modal = document.getElementById("imageModal");
+  const modalVid = document.getElementById("modalVideo");
+  if (modalVid) {
+    modalVid.pause();
+    modalVid.src = "";
+  }
+  modal.classList.remove("active");
 }
 
 document.addEventListener("keydown", (e) => {

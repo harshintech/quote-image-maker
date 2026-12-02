@@ -125,7 +125,12 @@ function addPost(postData) {
     verificationStatus: postData.verificationStatus || null,
     discoveredAt: postData.discoveredAt || null,
     imageUrl: postData.imageUrl || null,
+    videoUrl: postData.videoUrl || null,
     cloudinaryPublicId: postData.cloudinaryPublicId || null,
+    cloudinaryVideoPublicId: postData.cloudinaryVideoPublicId || null,
+    mediaType: postData.mediaType || "reel",
+    aspectRatio: postData.aspectRatio || "9:16",
+    durationSeconds: postData.durationSeconds || 5,
     source: postData.source || "research", // 'research' | 'manual_ai' | 'user_written' | 'automatic'
     status: postData.status || "processing", // 'scheduled' | 'processing' | 'published' | 'failed' | 'cancelled'
     scheduledSlot: postData.scheduledSlot || null,

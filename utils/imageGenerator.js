@@ -22,21 +22,21 @@ if (!fs.existsSync(reelsDir)) {
 }
 
 /**
- * Calculates optimal typography settings based on quote length
+ * Calculates optimal typography settings for 9:16 vertical Reel (1080x1920)
  */
 function getTypography(quote) {
   const wordCount = quote.trim().split(/\s+/).length;
   const charCount = quote.trim().length;
 
   if (charCount > 300 || wordCount > 55) {
-    return { fontSize: 32, lineHeight: 50, maxWidth: 840 };
-  } else if (charCount > 180 || wordCount > 35) {
     return { fontSize: 36, lineHeight: 56, maxWidth: 840 };
+  } else if (charCount > 180 || wordCount > 35) {
+    return { fontSize: 40, lineHeight: 62, maxWidth: 840 };
   } else if (charCount > 100 || wordCount > 20) {
-    return { fontSize: 40, lineHeight: 60, maxWidth: 820 };
+    return { fontSize: 44, lineHeight: 68, maxWidth: 820 };
   } else {
     // Short sharp quote
-    return { fontSize: 44, lineHeight: 66, maxWidth: 800 };
+    return { fontSize: 48, lineHeight: 74, maxWidth: 800 };
   }
 }
 
@@ -44,7 +44,6 @@ function getTypography(quote) {
  * Wraps text into lines based on canvas measureText and maxWidth
  */
 function wrapLines(ctx, text, maxWidth) {
-  // Preserve intentional paragraphs if any
   const paragraphs = text.split("\n").filter((p) => p.trim().length > 0);
   const allLines = [];
 
@@ -68,7 +67,6 @@ function wrapLines(ctx, text, maxWidth) {
       allLines.push(currentLine);
     }
 
-    // Add empty line spacing between distinct paragraphs
     if (pIdx < paragraphs.length - 1) {
       allLines.push("");
     }
@@ -78,91 +76,95 @@ function wrapLines(ctx, text, maxWidth) {
 }
 
 /**
- * Generates an image for the quote and saves it to outputPath (or returns buffer).
- * Matches the exact aesthetic, centering, and branding established in generateImages.js.
+ * Generates a 9:16 (1080x1920) pure-black quote frame with horizontally and vertically centered quote text.
  *
  * @param {string} quote - Quote string to render
- * @param {string} [outputPath] - Optional file path to save image to
- * @returns {Promise<{ filePath: string, buffer: Buffer }>}
+ * @param {string} [outputPath] - Optional file path to save PNG image to
+ * @param {string|null} [author] - Optional author attribution
+ * @returns {Promise<{ filePath: string, buffer: Buffer, width: number, height: number }>}
  */
 async function generateQuoteImage(quote, outputPath, author = null) {
   const WIDTH = 1080;
-  const HEIGHT = 1350;
-
-  const bgPath = path.join(__dirname, "..", "black.jpg");
-  const background = await loadImage(bgPath);
+  const HEIGHT = 1920;
 
   const canvas = createCanvas(WIDTH, HEIGHT);
   const ctx = canvas.getContext("2d");
 
-  // Draw background
-  ctx.drawImage(background, 0, 0, WIDTH, HEIGHT);
+  // Solid pure black background (#000000) for clean 9:16 Reel frame
+  ctx.fillStyle = "#000000";
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+  // Subtle background draw if black.jpg exists (stretched safely to 1080x1920)
+  const bgPath = path.join(__dirname, "..", "black.jpg");
+  if (fs.existsSync(bgPath)) {
+    try {
+      const background = await loadImage(bgPath);
+      ctx.drawImage(background, 0, 0, WIDTH, HEIGHT);
+    } catch (_) {}
+  }
 
   // Typography selection
   const typo = getTypography(quote);
+  let fontSize = typo.fontSize;
+  let lineHeight = typo.lineHeight;
   ctx.fillStyle = "#FFFFFF";
-  ctx.font = `${typo.fontSize}px Lora`;
+  ctx.font = `${fontSize}px Lora`;
 
-  const authorExtra = (author && author.trim()) ? 70 : 0;
+  const hasAuthor = Boolean(author && author.trim());
+  const authorExtra = hasAuthor ? 85 : 0;
 
-  // Wrap lines
+  // Wrap lines within safe horizontal width (leaves 120px margin each side for Reels UI)
   let lines = wrapLines(ctx, quote, typo.maxWidth);
-  let totalHeight = lines.length * typo.lineHeight + authorExtra;
+  let totalHeight = lines.length * lineHeight + authorExtra;
 
-  // If text is still too tall (> 900px), scale down typography dynamically
-  if (totalHeight > 900) {
-    const scaledFontSize = Math.max(26, Math.floor(typo.fontSize * (900 / totalHeight)));
-    const scaledLineHeight = Math.floor(scaledFontSize * 1.5);
-    ctx.font = `${scaledFontSize}px Lora`;
+  // Keep content safely inside vertical Reel center safe zone (max ~1120px tall)
+  const MAX_CONTENT_HEIGHT = 1120;
+  if (totalHeight > MAX_CONTENT_HEIGHT) {
+    fontSize = Math.max(28, Math.floor(fontSize * (MAX_CONTENT_HEIGHT / totalHeight)));
+    lineHeight = Math.floor(fontSize * 1.52);
+    ctx.font = `${fontSize}px Lora`;
     lines = wrapLines(ctx, quote, typo.maxWidth);
-    totalHeight = lines.length * scaledLineHeight + authorExtra;
+    totalHeight = lines.length * lineHeight + authorExtra;
   }
 
-  const effectiveLineHeight = Math.min(typo.lineHeight, Math.floor((950 - authorExtra) / Math.max(lines.length, 1)));
+  const effectiveLineHeight = Math.min(lineHeight, Math.floor((MAX_CONTENT_HEIGHT - authorExtra) / Math.max(lines.length, 1)));
+  const blockHeight = lines.length * effectiveLineHeight + authorExtra;
 
-  // Calculate paragraph horizontal centering
-  ctx.textAlign = "left";
+  // Center horizontally and vertically in the 1080x1920 Reel frame
+  ctx.textAlign = "center";
   ctx.textBaseline = "top";
 
-  let widestLine = 0;
+  const centerX = WIDTH / 2;
+  let y = Math.max(260, Math.floor((HEIGHT - blockHeight) / 2) - 20);
+
   for (const line of lines) {
     if (line) {
-      const width = ctx.measureText(line).width;
-      widestLine = Math.max(widestLine, width);
-    }
-  }
-
-  const paragraphX = Math.max(80, (WIDTH - widestLine) / 2);
-  let y = Math.max(120, (HEIGHT - (lines.length * effectiveLineHeight + authorExtra)) / 2);
-
-  // Draw lines
-  for (const line of lines) {
-    if (line) {
-      ctx.fillText(line, paragraphX, y);
+      ctx.fillText(line, centerX, y);
     }
     y += effectiveLineHeight;
   }
 
-  // Draw Author attribution if present (for research quotes)
-  if (author && author.trim()) {
-    y += Math.max(28, Math.floor(effectiveLineHeight * 0.7));
+  // Draw centered Author attribution if present
+  if (hasAuthor) {
+    y += Math.max(32, Math.floor(effectiveLineHeight * 0.65));
     ctx.save();
+    ctx.textAlign = "center";
     ctx.fillStyle = "#E4E4E7";
-    ctx.font = "italic 32px Lora";
-    ctx.fillText(`— ${author.trim()}`, paragraphX, y);
+    ctx.font = "italic 34px Lora";
+    ctx.fillText(`— ${author.trim()}`, centerX, y);
     ctx.restore();
   }
 
   // =======================
-  // Watermark Footer: Everytimewinning
+  // Watermark Footer: Everytimewinning (inside Reels bottom safe zone)
   // =======================
   ctx.save();
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.globalAlpha = 0.45;
+  ctx.globalAlpha = 0.48;
   ctx.fillStyle = "#FFFFFF";
   ctx.font = "28px Poppins";
-  ctx.fillText("Everytimewinning", WIDTH / 2, HEIGHT - 60);
+  ctx.fillText("Everytimewinning", WIDTH / 2, HEIGHT - 210);
   ctx.restore();
 
   const buffer = canvas.toBuffer("image/png");
@@ -170,7 +172,7 @@ async function generateQuoteImage(quote, outputPath, author = null) {
   const finalPath = outputPath || path.join(reelsDir, `quote_${Date.now()}.png`);
   fs.writeFileSync(finalPath, buffer);
 
-  return { filePath: finalPath, buffer };
+  return { filePath: finalPath, buffer, width: WIDTH, height: HEIGHT };
 }
 
 module.exports = {

@@ -1,9 +1,8 @@
 const fs = require("fs");
-const path = require("path");
 const cloudinary = require("./cloudinary");
-const postToFacebook = require("./facebook");
+const postReelToFacebook = require("./facebook");
 const postToInstagram = require("./instagram");
-const { generateQuoteImage } = require("./imageGenerator");
+const { generateQuoteReel, REEL_DURATION_SECONDS } = require("./reelGenerator");
 const storage = require("./storage");
 const quoteService = require("./quoteService");
 const researchService = require("./researchService");
@@ -98,49 +97,72 @@ async function publishQuote({
     verificationStatus: researchMeta ? researchMeta.verificationStatus : null,
     discoveredAt: researchMeta ? researchMeta.discoveredAt : null,
     source,
+    mediaType: "reel",
+    aspectRatio: "9:16",
+    durationSeconds: REEL_DURATION_SECONDS,
     status: "processing",
     scheduledSlot,
     scheduledTime,
   });
 
   let tempImagePath = null;
+  let tempVideoPath = null;
   let cloudinaryUrl = null;
   let cloudinaryPublicId = null;
+  let cloudinaryVideoUrl = null;
+  let cloudinaryVideoPublicId = null;
 
   try {
-    console.log(`[Publisher] Starting publish job for post #${post.id} (Source: ${source}, Author: ${cleanAuthor || "N/A"})...`);
+    console.log(`[Publisher] Starting 9:16 5s Reel job for post #${post.id} (Source: ${source}, Author: ${cleanAuthor || "N/A"})...`);
 
-    // Step 1: Generate Image (passing cleanAuthor for elegant attribution)
-    const tempFile = path.join(__dirname, "..", "reels", `quote_${post.id}.png`);
-    const genResult = await generateQuoteImage(cleanQuote, tempFile, cleanAuthor);
-    tempImagePath = genResult.filePath;
-    console.log(`[Publisher] ✅ Image generated at: ${tempImagePath}`);
-
-    // Step 2: Upload to Cloudinary
-    console.log("[Publisher] Uploading image to Cloudinary...");
-    const uploadResult = await cloudinary.uploader.upload(tempImagePath, {
-      folder: "everytime-winning-quotes",
-      resource_type: "image",
+    // Step 1: Generate 9:16 (1080x1920) centered quote frame + 5s silent MP4 Reel
+    const reelResult = await generateQuoteReel({
+      quoteText: cleanQuote,
+      author: cleanAuthor,
+      id: post.id,
     });
+    tempImagePath = reelResult.imagePath;
+    tempVideoPath = reelResult.videoPath;
+    console.log(`[Publisher] ✅ 9:16 5s Reel generated at: ${tempVideoPath}`);
 
-    cloudinaryUrl = uploadResult.secure_url;
-    cloudinaryPublicId = uploadResult.public_id;
-    console.log(`[Publisher] ✅ Cloudinary upload complete: ${cloudinaryUrl}`);
+    // Step 2: Upload thumbnail image & MP4 Reel video to Cloudinary
+    console.log("[Publisher] Uploading 9:16 frame & Reel video to Cloudinary...");
+    const [imgUploadResult, videoUploadResult] = await Promise.all([
+      cloudinary.uploader.upload(tempImagePath, {
+        folder: "everytime-winning-quotes",
+        resource_type: "image",
+      }),
+      cloudinary.uploader.upload(tempVideoPath, {
+        folder: "everytime-winning-reels",
+        resource_type: "video",
+      }),
+    ]);
 
-    // Save Cloudinary URL in post record immediately
+    cloudinaryUrl = imgUploadResult.secure_url;
+    cloudinaryPublicId = imgUploadResult.public_id;
+    cloudinaryVideoUrl = videoUploadResult.secure_url;
+    cloudinaryVideoPublicId = videoUploadResult.public_id;
+    console.log(`[Publisher] ✅ Cloudinary Reel upload complete: ${cloudinaryVideoUrl}`);
+
+    // Save Cloudinary URLs in post record immediately
     storage.updatePost(post.id, {
       imageUrl: cloudinaryUrl,
       cloudinaryPublicId: cloudinaryPublicId,
+      videoUrl: cloudinaryVideoUrl,
+      cloudinaryVideoPublicId: cloudinaryVideoPublicId,
+      mediaType: "reel",
+      aspectRatio: "9:16",
+      durationSeconds: REEL_DURATION_SECONDS,
     });
 
-    // Step 3: Publish to Facebook Page "Everytime Winning"
-    console.log("[Publisher] Publishing photo to Facebook Page 'Everytime Winning'...");
+    // Step 3: Upload 5s silent Reel to Facebook Page "Everytime Winning" via Graph API /video_reels
+    console.log("[Publisher] Uploading 5s silent Reel to Facebook Page 'Everytime Winning'...");
     let fbCaption = cleanQuote;
     if (cleanAuthor) {
       fbCaption = `${cleanQuote}\n\n— ${cleanAuthor}\n\n#EverytimeWinning #Philosophy #Wisdom`;
     }
-    const fbResult = await postToFacebook(cloudinaryUrl, fbCaption);
-    console.log(`[Publisher] ✅ Facebook published successfully! Post ID: ${fbResult.id || fbResult.post_id}`);
+    const fbResult = await postReelToFacebook(tempVideoPath, fbCaption);
+    console.log(`[Publisher] ✅ Facebook Reel published successfully! Reel ID: ${fbResult.id || fbResult.post_id}`);
 
     // Step 4: Instagram Integration (Temporarily disabled per requirement #9)
     // Preserved for future use:
@@ -151,6 +173,7 @@ async function publishQuote({
     const updatedPost = storage.updatePost(post.id, {
       status: "published",
       facebookPostId: fbResult.post_id || fbResult.id,
+      mediaType: "reel",
       publishedAt,
       errorMessage: null,
     });
@@ -165,15 +188,17 @@ async function publishQuote({
 
     return updatedPost;
   } catch (err) {
-    const errorMsg = err.message || "Unknown error during publishing.";
-    console.error(`[Publisher] ❌ Publishing failed for post #${post.id}:`, errorMsg);
+    const errorMsg = err.message || "Unknown error during Reel publishing.";
+    console.error(`[Publisher] ❌ Reel publishing failed for post #${post.id}:`, errorMsg);
 
     // Mark post as failed
-    const failedPost = storage.updatePost(post.id, {
+    storage.updatePost(post.id, {
       status: "failed",
       errorMessage: errorMsg,
       imageUrl: cloudinaryUrl || null,
       cloudinaryPublicId: cloudinaryPublicId || null,
+      videoUrl: cloudinaryVideoUrl || null,
+      cloudinaryVideoPublicId: cloudinaryVideoPublicId || null,
     });
 
     // Update Quote status if needed
@@ -186,20 +211,22 @@ async function publishQuote({
 
     throw err;
   } finally {
-    // Clean up local temp image file
-    if (tempImagePath && fs.existsSync(tempImagePath)) {
-      try {
-        fs.unlinkSync(tempImagePath);
-        console.log(`[Publisher] Cleaned up temp image: ${tempImagePath}`);
-      } catch (cleanupErr) {
-        console.warn("[Publisher] Could not remove temp file:", cleanupErr.message);
+    // Clean up local temp frame and MP4 files
+    [tempImagePath, tempVideoPath].forEach((filePath) => {
+      if (filePath && fs.existsSync(filePath)) {
+        try {
+          fs.unlinkSync(filePath);
+          console.log(`[Publisher] Cleaned up temp file: ${filePath}`);
+        } catch (cleanupErr) {
+          console.warn("[Publisher] Could not remove temp file:", cleanupErr.message);
+        }
       }
-    }
+    });
   }
 }
 
 /**
- * Retries a failed post safely without creating duplicates
+ * Retries a failed Reel post safely without creating duplicates
  */
 async function retryPost(postId) {
   const post = storage.getPostById(postId);
@@ -219,8 +246,11 @@ async function retryPost(postId) {
     throw new Error("Another publishing job is currently active. Please wait a moment.");
   }
 
+  let tempImagePath = null;
+  let tempVideoPath = null;
+
   try {
-    console.log(`[Publisher] Retrying failed post #${postId} (Attempt #${post.retryCount + 1})...`);
+    console.log(`[Publisher] Retrying failed Reel #${postId} (Attempt #${(post.retryCount || 0) + 1})...`);
 
     storage.updatePost(postId, {
       status: "processing",
@@ -229,34 +259,57 @@ async function retryPost(postId) {
     });
 
     let imageUrl = post.imageUrl;
+    let videoUrl = post.videoUrl;
 
-    // If Cloudinary image doesn't exist, regenerate and upload
-    if (!imageUrl) {
-      const tempFile = path.join(__dirname, "..", "reels", `retry_${post.id}.png`);
-      await generateQuoteImage(post.quoteText, tempFile);
+    // Generate 9:16 5s Reel locally so we can upload directly to Facebook Graph API
+    const reelResult = await generateQuoteReel({
+      quoteText: post.quoteText,
+      author: post.author || null,
+      id: `retry_${post.id}`,
+    });
+    tempImagePath = reelResult.imagePath;
+    tempVideoPath = reelResult.videoPath;
 
-      const uploadResult = await cloudinary.uploader.upload(tempFile, {
-        folder: "everytime-winning-quotes",
-        resource_type: "image",
-      });
+    // Upload missing Cloudinary assets (upgrade old 4:5 or missing assets to 9:16 Reel)
+    if (!videoUrl) {
+      const [imgUpload, vidUpload] = await Promise.all([
+        imageUrl
+          ? Promise.resolve({ secure_url: imageUrl, public_id: post.cloudinaryPublicId })
+          : cloudinary.uploader.upload(tempImagePath, {
+              folder: "everytime-winning-quotes",
+              resource_type: "image",
+            }),
+        cloudinary.uploader.upload(tempVideoPath, {
+          folder: "everytime-winning-reels",
+          resource_type: "video",
+        }),
+      ]);
 
-      imageUrl = uploadResult.secure_url;
+      imageUrl = imgUpload.secure_url;
+      videoUrl = vidUpload.secure_url;
       storage.updatePost(postId, {
         imageUrl,
-        cloudinaryPublicId: uploadResult.public_id,
+        cloudinaryPublicId: imgUpload.public_id,
+        videoUrl,
+        cloudinaryVideoPublicId: vidUpload.public_id,
+        mediaType: "reel",
+        aspectRatio: "9:16",
+        durationSeconds: REEL_DURATION_SECONDS,
       });
-
-      if (fs.existsSync(tempFile)) {
-        try { fs.unlinkSync(tempFile); } catch (_) {}
-      }
     }
 
-    // Publish to Facebook
-    const fbResult = await postToFacebook(imageUrl, post.quoteText);
+    let fbCaption = post.quoteText;
+    if (post.author) {
+      fbCaption = `${post.quoteText}\n\n— ${post.author}\n\n#EverytimeWinning #Philosophy #Wisdom`;
+    }
+
+    // Publish to Facebook Reels
+    const fbResult = await postReelToFacebook(tempVideoPath, fbCaption);
 
     const updatedPost = storage.updatePost(postId, {
       status: "published",
       facebookPostId: fbResult.post_id || fbResult.id,
+      mediaType: "reel",
       publishedAt: new Date().toISOString(),
       errorMessage: null,
     });
@@ -275,6 +328,11 @@ async function retryPost(postId) {
     storage.updateSchedulerState({ lastFailPostId: postId });
     throw err;
   } finally {
+    [tempImagePath, tempVideoPath].forEach((filePath) => {
+      if (filePath && fs.existsSync(filePath)) {
+        try { fs.unlinkSync(filePath); } catch (_) {}
+      }
+    });
     releaseLock();
   }
 }

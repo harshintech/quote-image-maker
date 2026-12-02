@@ -858,8 +858,8 @@ input:checked + .slider:before {
 .post-card-thumb-wrapper {
   position: relative;
   width: 100%;
-  max-width: 220px;
-  aspect-ratio: 4 / 5;
+  max-width: 165px;
+  aspect-ratio: 9 / 16;
   background-color: #000000;
   border-radius: var(--radius-sm);
   overflow: hidden;
@@ -1178,9 +1178,10 @@ input:checked + .slider:before {
   cursor: pointer;
 }
 
-.modal-content img {
+.modal-content img,
+.modal-content video {
   width: 100%;
-  max-height: 55vh;
+  max-height: 60vh;
   object-fit: contain;
   border-radius: var(--radius-sm);
   background-color: #000;
