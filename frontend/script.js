@@ -588,17 +588,16 @@ function renderPostCard(post) {
     })
     : "—";
 
-  // Cloudinary thumbnail or placeholder
-  const hasImage = Boolean(post.imageUrl);
+  // Thumbnail preview (uses local /api/posts/:id/preview when no imageUrl is stored)
+  const previewUrl = post.imageUrl || `/api/posts/${post.id}/preview`;
+  const hasImage = Boolean(previewUrl);
   const hasVideo = Boolean(post.videoUrl);
   const isReel = post.mediaType === "reel" || hasVideo;
-  const imageTag = hasImage
-    ? `<img src="${post.imageUrl}" alt="Quote Reel" class="post-card-thumb" loading="lazy" />`
-    : `<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#71717a;font-size:12px;">No Preview</div>`;
+  const imageTag = `<img src="${escapeHtml(previewUrl)}" alt="Quote Reel" class="post-card-thumb" loading="lazy" />`;
 
   const safeQuoteAttr = escapeHtml(post.quoteText).replace(/"/g, "&quot;");
   const safeVideoUrl = escapeHtml(post.videoUrl || "");
-  const safeImageUrl = escapeHtml(post.imageUrl || "");
+  const safeImageUrl = escapeHtml(previewUrl);
   const reelSec = post.durationSeconds || 5;
 
   return `
@@ -833,11 +832,11 @@ function openImageModal(imageUrl, caption, author = "", videoUrl = "") {
   } else {
     modalCap.innerText = "";
   }
-  if (mediaTarget.startsWith("data:")) {
-    modalLink.style.display = "none";
-  } else {
+  if (mediaTarget.startsWith("http")) {
     modalLink.style.display = "inline-flex";
     modalLink.href = mediaTarget;
+  } else {
+    modalLink.style.display = "none";
   }
   modal.classList.add("active");
 }

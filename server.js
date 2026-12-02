@@ -243,6 +243,29 @@ app.post("/api/publish/find-internet-quote", requireDashboardPin, (req, res) => 
 // 3. Post History API
 // ==========================
 
+// Preview 9:16 quote frame for a saved post without keeping PNGs on Cloudinary
+app.get("/api/posts/:id/preview", async (req, res) => {
+  let tempPreviewPath = null;
+  try {
+    const post = storage.getPostById(req.params.id);
+    if (!post || !post.quoteText) {
+      return res.status(404).json({ success: false, error: "Post not found." });
+    }
+    const previewFile = path.join(__dirname, "reels", `post_preview_${post.id}_${Date.now()}.png`);
+    const gen = await generateQuoteImage(post.quoteText, previewFile, post.author || null);
+    tempPreviewPath = gen.filePath;
+    res.set("Content-Type", "image/png");
+    res.set("Cache-Control", "public, max-age=86400");
+    res.send(gen.buffer);
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  } finally {
+    if (tempPreviewPath && fs.existsSync(tempPreviewPath)) {
+      try { fs.unlinkSync(tempPreviewPath); } catch (_) {}
+    }
+  }
+});
+
 // List posts with filtering & stats
 app.get("/api/posts", (req, res) => {
   try {

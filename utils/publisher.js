@@ -29,40 +29,24 @@ function isInstagramEnabled() {
 }
 
 /**
- * Uploads the 9:16 PNG thumbnail (for dashboard Post History) and the 9:16 MP4 video
- * to Cloudinary so Facebook (and Instagram when enabled) can pull the video via public HTTPS URL.
+ * Uploads only the 9:16 MP4 video to Cloudinary so Facebook (and Instagram when enabled)
+ * can fetch the video via public HTTPS URL. (PNG thumbnails are served on demand from the app,
+ * and the Cloudinary MP4 is auto-deleted right after publishing so Cloudinary storage stays 0.)
  */
-async function uploadMediaAssetsToCloudinary({
-  imagePath,
-  videoPath,
-  existingImageUrl = null,
-  existingImagePublicId = null,
-}) {
-  const imgPromise = existingImageUrl
-    ? Promise.resolve({ secure_url: existingImageUrl, public_id: existingImagePublicId })
-    : cloudinary.uploader.upload(imagePath, {
-        folder: "everytime-winning-quotes",
-        resource_type: "image",
-      });
-
-  const vidPromise = cloudinary.uploader.upload(videoPath, {
+async function uploadVideoToCloudinary(videoPath) {
+  const videoUploadResult = await cloudinary.uploader.upload(videoPath, {
     folder: "everytime-winning-reels",
     resource_type: "video",
   });
 
-  const [imgUploadResult, videoUploadResult] = await Promise.all([imgPromise, vidPromise]);
-
   return {
-    imageUrl: imgUploadResult.secure_url,
-    cloudinaryPublicId: imgUploadResult.public_id,
     videoUrl: videoUploadResult.secure_url,
     cloudinaryVideoPublicId: videoUploadResult.public_id,
   };
 }
 
 /**
- * Deletes temporary Cloudinary Reel video right after publishing finishes to save Cloudinary storage.
- * Keeps the lightweight PNG thumbnail for Post History display.
+ * Deletes temporary Cloudinary Reel video right after publishing finishes to leave zero files in Cloudinary.
  */
 async function cleanupCloudinaryVideo(postId, videoPublicId) {
   if (!videoPublicId) return;
@@ -232,26 +216,23 @@ async function publishQuote({
     tempVideoPath = reelResult.videoPath;
     console.log(`[Publisher] ✅ 9:16 ${REEL_DURATION_SECONDS}s Reel generated at: ${tempVideoPath}`);
 
-    // Step 2: Upload 9:16 PNG thumbnail & MP4 Reel video to Cloudinary
+    // Step 2: Upload ONLY the MP4 Reel video temporarily to Cloudinary (no PNG uploaded to Cloudinary)
     const igEnabled = isInstagramEnabled();
-    report("Uploading 9:16 Reel to Cloudinary...");
-    console.log("[Publisher] Uploading 9:16 PNG thumbnail & MP4 Reel video to Cloudinary...");
+    report("Uploading 9:16 Reel video to Cloudinary...");
+    console.log("[Publisher] Uploading 9:16 MP4 Reel video temporarily to Cloudinary (no PNG uploaded)...");
 
-    const mediaUpload = await uploadMediaAssetsToCloudinary({
-      imagePath: tempImagePath,
-      videoPath: tempVideoPath,
-    });
+    const mediaUpload = await uploadVideoToCloudinary(tempVideoPath);
 
-    cloudinaryUrl = mediaUpload.imageUrl;
-    cloudinaryPublicId = mediaUpload.cloudinaryPublicId;
+    cloudinaryUrl = `/api/posts/${post.id}/preview`;
+    cloudinaryPublicId = null;
     cloudinaryVideoUrl = mediaUpload.videoUrl;
     cloudinaryVideoPublicId = mediaUpload.cloudinaryVideoPublicId;
-    console.log(`[Publisher] ✅ Cloudinary Reel video upload complete: ${cloudinaryVideoUrl}`);
+    console.log(`[Publisher] ✅ Cloudinary temporary Reel video ready: ${cloudinaryVideoUrl}`);
 
-    // Save Cloudinary URLs in post record immediately
+    // Save local preview URL & temporary video reference
     storage.updatePost(post.id, {
       imageUrl: cloudinaryUrl,
-      cloudinaryPublicId: cloudinaryPublicId,
+      cloudinaryPublicId: null,
       videoUrl: cloudinaryVideoUrl,
       cloudinaryVideoPublicId: cloudinaryVideoPublicId,
       mediaType: "reel",
@@ -377,20 +358,15 @@ async function retryPost(postId, onProgress = null) {
     tempImagePath = reelResult.imagePath;
     tempVideoPath = reelResult.videoPath;
 
-    // Upload thumbnail (if missing) & fresh MP4 Reel video to Cloudinary for remote Graph API pull
-    const mediaUpload = await uploadMediaAssetsToCloudinary({
-      imagePath: tempImagePath,
-      videoPath: tempVideoPath,
-      existingImageUrl: post.imageUrl,
-      existingImagePublicId: post.cloudinaryPublicId,
-    });
+    // Upload fresh MP4 Reel video temporarily to Cloudinary (no PNG uploaded to Cloudinary)
+    const mediaUpload = await uploadVideoToCloudinary(tempVideoPath);
 
     const videoUrl = mediaUpload.videoUrl;
     cloudinaryVideoPublicId = mediaUpload.cloudinaryVideoPublicId;
 
     storage.updatePost(postId, {
-      imageUrl: mediaUpload.imageUrl,
-      cloudinaryPublicId: mediaUpload.cloudinaryPublicId,
+      imageUrl: `/api/posts/${postId}/preview`,
+      cloudinaryPublicId: null,
       videoUrl,
       cloudinaryVideoPublicId,
       mediaType: "reel",
