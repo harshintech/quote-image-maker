@@ -21,6 +21,42 @@ function acquireLock() {
 }
 
 /**
+ * Builds targeted Reels caption with optional author attribution & theme hashtags.
+ * Preserves user-written quotes verbatim without extra hashtags.
+ */
+function buildReelCaption(quoteText, author = null, theme = null, source = "research") {
+  if (source === "user_written" && !author) {
+    return quoteText;
+  }
+
+  const themeHashtags = [];
+  if (theme) {
+    const cleanTag = theme
+      .replace(/&/g, "")
+      .replace(/[^a-zA-Z0-9\s]/g, "")
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+      .join("");
+    if (cleanTag) themeHashtags.push(`#${cleanTag}`);
+  }
+
+  const authorTag = author
+    ? `#${author.replace(/[^a-zA-Z0-9]/g, "")}`
+    : null;
+
+  const tags = Array.from(
+    new Set(["#EverytimeWinning", "#Reels", "#Philosophy", "#Wisdom", ...themeHashtags, ...(authorTag ? [authorTag] : [])])
+  ).join(" ");
+
+  if (author) {
+    return `${quoteText}\n\n— ${author}\n\n${tags}`;
+  }
+  return `${quoteText}\n\n${tags}`;
+}
+
+/**
  * Release publishing lock
  */
 function releaseLock() {
@@ -157,16 +193,13 @@ async function publishQuote({
 
     // Step 3: Upload silent Reel to Facebook Page "Everytime Winning" via Graph API /video_reels
     console.log(`[Publisher] Uploading ${REEL_DURATION_SECONDS}s silent Reel to Facebook Page 'Everytime Winning'...`);
-    let fbCaption = cleanQuote;
-    if (cleanAuthor) {
-      fbCaption = `${cleanQuote}\n\n— ${cleanAuthor}\n\n#EverytimeWinning #Philosophy #Wisdom`;
-    }
+    const fbCaption = buildReelCaption(cleanQuote, cleanAuthor, theme || (researchMeta && researchMeta.theme), source);
     const fbResult = await postReelToFacebook(tempVideoPath, fbCaption);
     console.log(`[Publisher] ✅ Facebook Reel published successfully! Reel ID: ${fbResult.id || fbResult.post_id}`);
 
     // Step 4: Instagram Integration (Temporarily disabled per requirement #9)
-    // Preserved for future use:
-    // await postToInstagram(cloudinaryUrl, cleanQuote);
+    // Preserved for future use (supports 9:16 REELS via cloudinaryVideoUrl):
+    // await postToInstagram(cloudinaryVideoUrl, fbCaption, { isVideo: true });
 
     // Step 5: Mark Post as Published
     const publishedAt = new Date().toISOString();
@@ -298,10 +331,7 @@ async function retryPost(postId) {
       });
     }
 
-    let fbCaption = post.quoteText;
-    if (post.author) {
-      fbCaption = `${post.quoteText}\n\n— ${post.author}\n\n#EverytimeWinning #Philosophy #Wisdom`;
-    }
+    const fbCaption = buildReelCaption(post.quoteText, post.author, post.theme, post.source);
 
     // Publish to Facebook Reels
     const fbResult = await postReelToFacebook(tempVideoPath, fbCaption);
@@ -356,6 +386,7 @@ async function generateAndPublishQuote(preferredTheme = null) {
     const post = await publishQuote({
       quoteText: quote,
       source: "manual_ai",
+      theme: theme,
       quoteId: quoteRecord.id,
     });
 

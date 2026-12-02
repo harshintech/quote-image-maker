@@ -3,17 +3,26 @@ const quoteService = require("./quoteService");
 const researchService = require("./researchService");
 const publisher = require("./publisher");
 
-const SCHEDULE_TIMES = ["01:00", "03:00", "05:00", "09:30", "11:30", "15:00", "17:50", "20:00"];
+const SCHEDULE_TIMES = [
+  "01:00", "03:00", "05:00",
+  "09:00", "10:00", "11:00", "12:00",
+  "13:00", "15:00", "17:00", "18:00", "20:00", "22:00",
+];
 
 const TIME_LABELS = {
   "01:00": "1:00 AM",
   "03:00": "3:00 AM",
   "05:00": "5:00 AM",
-  "09:30": "9:30 AM",
-  "11:30": "11:30 AM",
+  "09:00": "9:00 AM",
+  "10:00": "10:00 AM",
+  "11:00": "11:00 AM",
+  "12:00": "12:00 PM",
+  "13:00": "1:00 PM",
   "15:00": "3:00 PM",
-  "17:50": "5:50 PM",
+  "17:00": "5:00 PM",
+  "18:00": "6:00 PM",
   "20:00": "8:00 PM",
+  "22:00": "10:00 PM",
 };
 
 /**
@@ -96,10 +105,16 @@ function ensureTodaySlots(dateStr, currentTotalMinutes) {
   return state.slots;
 }
 
+let isTickRunning = false;
+
 /**
  * Checks and executes any due scheduled slots
  */
 async function tick() {
+  if (isTickRunning) {
+    return;
+  }
+  isTickRunning = true;
   try {
     const state = storage.getSchedulerState();
 
@@ -147,6 +162,8 @@ async function tick() {
     }
   } catch (err) {
     console.error("[Scheduler] Error in tick:", err.message);
+  } finally {
+    isTickRunning = false;
   }
 }
 
@@ -155,6 +172,12 @@ async function tick() {
  * (Searches permitted internet sources, strictly NO AI-invented quotes)
  */
 async function executeScheduledSlot(slotId, timeStr, dateStr) {
+  // Prevent concurrent execution alongside manual publishing
+  if (!publisher.acquireLock()) {
+    console.log(`[Scheduler] ⏳ Publishing lock busy; deferring slot ${slotId} to next tick.`);
+    return;
+  }
+
   // Mark slot as processing
   storage.setSlot(slotId, { status: "processing", error: null });
 
@@ -217,6 +240,8 @@ async function executeScheduledSlot(slotId, timeStr, dateStr) {
       status: "failed",
       error: err.message,
     });
+  } finally {
+    publisher.releaseLock();
   }
 }
 
@@ -351,7 +376,7 @@ function startScheduler() {
   storage.recoverStaleProcessingPosts();
 
   console.log("⏰ [Scheduler] Background Scheduler initiated (IST - Asia/Kolkata)");
-  console.log("⏰ [Scheduler] Schedule (8 daily slots): 1:00 AM, 3:00 AM, 5:00 AM, 9:30 AM, 11:30 AM, 3:00 PM, 5:50 PM, 8:00 PM");
+  console.log("⏰ [Scheduler] Schedule (13 daily slots): 1, 3, 5, 9, 10, 11 AM, 12 PM, 1, 3, 5, 6, 8, 10 PM");
 
   // Run initial check
   tick();

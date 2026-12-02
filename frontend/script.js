@@ -7,6 +7,39 @@
 let currentFilterStatus = "all";
 let isSubmitting = false;
 
+/**
+ * Helper for mutating POST requests supporting optional DASHBOARD_PIN when set on server.
+ */
+async function protectedPost(url, bodyObj = null) {
+  const buildHeaders = () => {
+    const h = { "Content-Type": "application/json" };
+    const savedPin = sessionStorage.getItem("ew_dashboard_pin");
+    if (savedPin) h["x-dashboard-pin"] = savedPin;
+    return h;
+  };
+
+  let res = await fetch(url, {
+    method: "POST",
+    headers: buildHeaders(),
+    body: bodyObj !== null ? JSON.stringify(bodyObj) : undefined,
+  });
+
+  if (res.status === 401) {
+    const enteredPin = window.prompt("Enter Dashboard PIN to authorize action:");
+    if (!enteredPin) {
+      return res;
+    }
+    sessionStorage.setItem("ew_dashboard_pin", enteredPin.trim());
+    res = await fetch(url, {
+      method: "POST",
+      headers: buildHeaders(),
+      body: bodyObj !== null ? JSON.stringify(bodyObj) : undefined,
+    });
+  }
+
+  return res;
+}
+
 // ==========================================================================
 // Initialization
 // ==========================================================================
@@ -106,7 +139,7 @@ async function loadSchedulerStatus(silent = false) {
 
     // Metrics
     document.getElementById("statTodayPublished").innerText = data.todayPublishedCount;
-    const totalSlots = data.totalDailySlots || 8;
+    const totalSlots = data.totalDailySlots || 13;
     const totalEl = document.getElementById("statTotalSlots");
     if (totalEl) totalEl.innerText = ` / ${totalSlots}`;
     document.getElementById("statRemainingSlots").innerText = `${data.remainingCount} slots remaining`;
@@ -194,11 +227,7 @@ async function toggleScheduler(forcedState) {
       payload.active = forcedState;
     }
 
-    const res = await fetch("/api/scheduler/toggle", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
+    const res = await protectedPost("/api/scheduler/toggle", payload);
     const data = await res.json();
 
     if (data.success) {
@@ -221,6 +250,40 @@ function updateUserQuoteCount() {
   document.getElementById("userQuoteCount").innerText = text.length;
 }
 
+async function previewOwnQuoteFrame() {
+  const input = document.getElementById("userQuoteInput");
+  const quote = input.value.trim();
+
+  if (!quote) {
+    showToast("Please enter a quote first to preview the 9:16 layout.", "error");
+    input.focus();
+    return;
+  }
+
+  const previewBtn = document.getElementById("btnPreviewOwn");
+  const origLabel = previewBtn ? previewBtn.innerText : "";
+  if (previewBtn) {
+    previewBtn.disabled = true;
+    previewBtn.innerText = "Rendering Preview...";
+  }
+
+  try {
+    const res = await protectedPost("/api/preview-frame", { quote });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      throw new Error(data.error || "Failed to generate preview.");
+    }
+    openImageModal(data.dataUrl, quote, "");
+  } catch (err) {
+    showToast(err.message, "error");
+  } finally {
+    if (previewBtn) {
+      previewBtn.disabled = false;
+      previewBtn.innerText = origLabel || "Preview 9:16 Frame";
+    }
+  }
+}
+
 async function publishOwnQuote() {
   if (isSubmitting) return;
 
@@ -241,11 +304,7 @@ async function publishOwnQuote() {
   btn.innerHTML = `<span class="spinner-small"></span> Creating 9:16 Reel & Uploading...`;
 
   try {
-    const res = await fetch("/api/publish/user-quote", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ quote }),
-    });
+    const res = await protectedPost("/api/publish/user-quote", { quote });
 
     const data = await res.json();
 
@@ -302,11 +361,7 @@ async function generateAndPublishAIQuote() {
   }, 7500);
 
   try {
-    const res = await fetch("/api/publish/generate-quote", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ theme: selectedTheme || null }),
-    });
+    const res = await protectedPost("/api/publish/generate-quote", { theme: selectedTheme || null });
 
     const data = await res.json();
 
@@ -365,11 +420,7 @@ async function findFromInternetAndPublish() {
   }, 7800);
 
   try {
-    const res = await fetch("/api/publish/find-internet-quote", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ theme: selectedTheme || null }),
-    });
+    const res = await protectedPost("/api/publish/find-internet-quote", { theme: selectedTheme || null });
 
     const data = await res.json();
 
@@ -631,7 +682,7 @@ async function retryFailedPost(postId) {
   isSubmitting = true;
 
   try {
-    const res = await fetch(`/api/posts/${postId}/retry`, { method: "POST" });
+    const res = await protectedPost(`/api/posts/${postId}/retry`);
     const data = await res.json();
 
     if (!res.ok || !data.success) {
@@ -748,7 +799,12 @@ function openImageModal(imageUrl, caption, author = "", videoUrl = "") {
   } else {
     modalCap.innerText = "";
   }
-  modalLink.href = mediaTarget;
+  if (mediaTarget.startsWith("data:")) {
+    modalLink.style.display = "none";
+  } else {
+    modalLink.style.display = "inline-flex";
+    modalLink.href = mediaTarget;
+  }
   modal.classList.add("active");
 }
 

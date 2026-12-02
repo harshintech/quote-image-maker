@@ -26,7 +26,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&display=swap"
     rel="stylesheet">
 
-  <link rel="stylesheet" href="style.css?v=9.0" />
+  <link rel="stylesheet" href="style.css?v=12.0" />
 </head>
 
 <body>
@@ -114,9 +114,14 @@
             </div>
           </div>
 
-          <button id="btnPublishOwn" class="btn btn-primary" onclick="publishOwnQuote()">
-            <span class="btn-text">Publish My Quote</span>
-          </button>
+          <div class="action-btn-group">
+            <button id="btnPublishOwn" class="btn btn-primary" onclick="publishOwnQuote()">
+              <span class="btn-text">Publish My Quote</span>
+            </button>
+            <button id="btnPreviewOwn" class="btn btn-secondary btn-sm" onclick="previewOwnQuoteFrame()">
+              Preview 9:16 Frame
+            </button>
+          </div>
         </div>
 
         <!-- ACTION 2: Generate & Publish AI Quote -->
@@ -128,23 +133,30 @@
           <div class="form-group">
             <label for="themeSelect" class="input-label">Select Theme / Philosophy:</label>
             <select id="themeSelect" class="mobile-select">
-              <option value="">Auto-Rotate All Themes</option>
+              <option value="">Auto-Rotate All 24 AI Themes</option>
               <option value="Stoicism">Stoicism</option>
+              <option value="Anime-inspired warrior philosophy and pain">Anime Warrior Philosophy & Pain</option>
+              <option value="Samurai bushido, focus and mastery">Samurai Bushido, Focus & Mastery</option>
               <option value="Warriors, swordsmen and battles">Warriors, Swordsmen & Battles</option>
               <option value="Kings, empires and leadership">Kings, Empires & Leadership</option>
               <option value="Dark psychology and manipulation">Dark Psychology & Manipulation</option>
               <option value="Power, strategy and human nature">Power, Strategy & Human Nature</option>
               <option value="The mentality of a lone warrior">Mentality of a Lone Warrior</option>
+              <option value="Emotional detachment and mental toughness">Emotional Detachment & Mental Toughness</option>
+              <option value="Ego, humility and silent strength">Ego, Humility & Silent Strength</option>
+              <option value="Trust, loyalty and cold reality">Trust, Loyalty & Cold Reality</option>
+              <option value="Wealth, patience and calculated ambition">Wealth, Patience & Ambition</option>
               <option value="Philosophy and wisdom">Philosophy & Wisdom</option>
               <option value="Ancient wisdom">Ancient Wisdom</option>
               <option value="Wise old monks and philosophers">Wise Old Monks & Philosophers</option>
               <option value="Discipline, self-respect and ambition">Discipline, Self-Respect & Ambition</option>
               <option value="Betrayal, silence and resilience">Betrayal, Silence & Resilience</option>
               <option value="Life, struggles and reality">Life, Struggles & Reality</option>
+              <option value="Heartbreak, healing and self-worth">Heartbreak, Healing & Self-Worth</option>
+              <option value="Karma, destiny and passing time">Karma, Destiny & Passing Time</option>
               <option value="Nature and its lessons">Nature & Its Lessons</option>
               <option value="Sadness, loneliness and isolation">Sadness, Loneliness & Isolation</option>
-              <option value="Political philosophy, power structures and leadership">Political Philosophy & Power
-              </option>
+              <option value="Political philosophy, power structures and leadership">Political Philosophy & Power</option>
               <option value="Love, heartbreak and relationships">Love, Heartbreak & Relationships</option>
             </select>
           </div>
@@ -162,27 +174,74 @@
         <!-- ACTION 3: Find From Internet & Publish Now (Internet Research) -->
         <div class="action-card research-quote-card">
           <h3 class="card-title">Find From Internet & Publish Now</h3>
-          <p class="card-desc">Searches Wikiquote, Goodreads & historical archives for authentic quotes from real
-            philosophers & thinkers, verifies attribution, and uploads a 9:16 3s silent Reel to Facebook.</p>
+          <p class="card-desc">Searches Wikiquote, Goodreads, Animechan, Stoic API, DummyJSON, FavQs &amp; Quotes.toScrape for authentic verified quotes and uploads a 9:16 3s silent Reel.</p>
 
           <div class="form-group">
-            <label for="researchThemeSelect" class="input-label">Select Topic / Philosophy:</label>
+            <label for="researchThemeSelect" class="input-label">Select Category (50+ Topics & Anime):</label>
             <select id="researchThemeSelect" class="mobile-select">
-              <option value="">Auto-Rotate All 25 Themes</option>
-              <option value="Stoicism">Stoicism (Marcus Aurelius, Seneca, Epictetus)</option>
-              <option value="Power and influence">Power & Influence (Machiavelli, Baltasar Gracián)</option>
-              <option value="Warrior mindset">Warrior Mindset (Sun Tzu, Miyamoto Musashi)</option>
-              <option value="Dark psychology">Dark Psychology & Human Nature (Nietzsche, Carl Jung)</option>
-              <option value="Discipline">Discipline & Self-Control (Confucius, Aristotle)</option>
-              <option value="Kings and empires">Kings & Empires (Alexander, Caesar, Napoleon)</option>
-              <option value="Philosophy">Philosophy & Wisdom (Socrates, Plato, Spinoza)</option>
-              <option value="Resilience">Resilience & Overcoming Adversity</option>
-              <option value="Ancient wisdom">Ancient Wisdom (Laozi, Eastern Thinkers)</option>
-              <option value="Loneliness and sadness">Solitude & Lone Thinkers (Schopenhauer)</option>
-              <option value="Death and time">Death, Time & Mortality</option>
-              <option value="Freedom">Freedom & Independence (Emerson, Thoreau)</option>
-              <option value="Courage">Courage & Fear</option>
-              <option value="Human nature">Human Nature & Society (La Rochefoucauld)</option>
+              <option value="">Auto-Rotate All 50+ Categories</option>
+              <optgroup label="Anime &amp; Warrior Philosophy">
+                <option value="Anime wisdom &amp; mindset">Anime Wisdom &amp; Mindset</option>
+                <option value="Anime pain, loss &amp; growth">Anime Pain, Loss &amp; Growth</option>
+                <option value="Anime villains &amp; harsh truth">Anime Villains &amp; Harsh Truth</option>
+                <option value="Warrior mindset">Warrior Mindset (Sun Tzu, Musashi)</option>
+                <option value="Samurai &amp; bushido code">Samurai &amp; Bushido Code</option>
+                <option value="Lone wolf &amp; solitude">Lone Wolf &amp; Solitude</option>
+              </optgroup>
+              <optgroup label="Dark Psychology &amp; Power">
+                <option value="Dark psychology">Dark Psychology (Nietzsche, Carl Jung)</option>
+                <option value="Manipulation &amp; human behavior">Manipulation &amp; Human Behavior</option>
+                <option value="Power and influence">Power &amp; Influence (Machiavelli, Gracián)</option>
+                <option value="Silence &amp; observation">Silence &amp; Observation</option>
+                <option value="Emotional mastery &amp; detachment">Emotional Mastery &amp; Detachment</option>
+                <option value="Trust, loyalty &amp; betrayal">Trust, Loyalty &amp; Betrayal</option>
+                <option value="Respect &amp; boundaries">Respect &amp; Boundaries</option>
+                <option value="Ego &amp; humility">Ego &amp; Humility</option>
+                <option value="Betrayal">Betrayal</option>
+              </optgroup>
+              <optgroup label="Stoicism, Discipline &amp; Mindset">
+                <option value="Stoicism">Stoicism (Marcus Aurelius, Seneca, Epictetus)</option>
+                <option value="Discipline">Discipline (Confucius, Aristotle)</option>
+                <option value="Self-control">Self-Control</option>
+                <option value="Consistency &amp; hard work">Consistency &amp; Hard Work</option>
+                <option value="Focus &amp; obsession">Focus &amp; Obsession</option>
+                <option value="Mental toughness">Mental Toughness</option>
+                <option value="Resilience">Resilience &amp; Adversity</option>
+                <option value="Overcoming failure">Overcoming Failure</option>
+                <option value="Comfort zone &amp; growth">Comfort Zone &amp; Growth</option>
+                <option value="Confidence &amp; self-worth">Confidence &amp; Self-Worth</option>
+              </optgroup>
+              <optgroup label="Success, Wealth &amp; Leadership">
+                <option value="Success and failure">Success &amp; Failure</option>
+                <option value="Money and ambition">Money &amp; Ambition</option>
+                <option value="Wealth &amp; financial wisdom">Wealth &amp; Financial Wisdom</option>
+                <option value="Kings and empires">Kings &amp; Empires (Caesar, Alexander, Napoleon)</option>
+                <option value="Great leaders &amp; conquerors">Great Leaders &amp; Conquerors</option>
+                <option value="Political philosophy">Political Philosophy</option>
+                <option value="Strategy &amp; war">Strategy &amp; War</option>
+                <option value="Legacy &amp; purpose">Legacy &amp; Purpose</option>
+              </optgroup>
+              <optgroup label="Deep Philosophy, Pain &amp; Life">
+                <option value="Philosophy">Philosophy &amp; Wisdom (Socrates, Plato)</option>
+                <option value="Ancient wisdom">Ancient Wisdom (Laozi, Chuang Tzu)</option>
+                <option value="Eastern &amp; Zen wisdom">Eastern &amp; Zen Wisdom</option>
+                <option value="Monk &amp; spiritual wisdom">Monk &amp; Spiritual Wisdom</option>
+                <option value="Human nature">Human Nature (La Rochefoucauld)</option>
+                <option value="Life lessons">Life Lessons</option>
+                <option value="Harsh truths &amp; reality">Harsh Truths &amp; Reality</option>
+                <option value="Loneliness and sadness">Loneliness &amp; Sadness (Schopenhauer)</option>
+                <option value="Pain, healing &amp; strength">Pain, Healing &amp; Strength</option>
+                <option value="Heartbreak &amp; letting go">Heartbreak &amp; Letting Go</option>
+                <option value="Love and heartbreak">Love &amp; Heartbreak</option>
+                <option value="Karma &amp; destiny">Karma &amp; Destiny</option>
+                <option value="Death and time">Death, Time &amp; Mortality</option>
+                <option value="Patience &amp; timing">Patience &amp; Timing</option>
+                <option value="Nature">Nature &amp; Its Lessons</option>
+                <option value="Freedom">Freedom &amp; Independence</option>
+                <option value="Fear">Fear</option>
+                <option value="Courage">Courage</option>
+                <option value="Weakness and strength">Weakness &amp; Strength</option>
+              </optgroup>
             </select>
           </div>
 
@@ -203,8 +262,7 @@
       <div class="section-header between">
         <div>
           <h2 class="section-title">Daily Posting Scheduler</h2>
-          <span class="section-subtitle">Automatic Research-Based 9:16 3s Reels (Wikiquote & Goodreads) • 8 Reels/day in
-            IST</span>
+          <span class="section-subtitle">Automatic Multi-Site Research 9:16 3s Reels (Wikiquote, Goodreads, Animechan &amp; Quote APIs) • 13 Reels/day in IST</span>
         </div>
         <div class="scheduler-control">
           <label class="toggle-switch" for="schedulerCheckbox" title="Toggle Automation">
@@ -219,7 +277,7 @@
         <div class="metric-card">
           <span class="metric-label">Today's Posts</span>
           <div class="metric-value">
-            <span id="statTodayPublished">0</span><span id="statTotalSlots" class="metric-sub"> / 8</span>
+            <span id="statTodayPublished">0</span><span id="statTotalSlots" class="metric-sub"> / 13</span>
           </div>
           <div class="progress-bar-bg">
             <div id="todayProgressBar" class="progress-bar-fill" style="width: 0%;"></div>
@@ -235,11 +293,11 @@
         <div class="metric-card">
           <span class="metric-label">Scheduler Status</span>
           <div class="metric-value" id="statSchedulerActiveText">Active</div>
-          <span class="metric-sub" id="statRemainingSlots">8 slots remaining</span>
+          <span class="metric-sub" id="statRemainingSlots">13 slots remaining</span>
         </div>
       </div>
 
-      <!-- 8 Daily Posting Slots -->
+      <!-- 13 Daily Posting Slots -->
       <div class="schedule-slots-container">
         <h3 class="subsection-title">Daily Schedule (Asia/Kolkata)</h3>
         <div class="slots-grid" id="slotsGrid">
@@ -350,7 +408,7 @@
     <p class="footer-sub">Integrated with Facebook Graph API v23.0 & Cloudinary</p>
   </footer>
 
-  <script src="script.js?v=9.0"></script>
+  <script src="script.js?v=12.0"></script>
 </body>
 
 </html>

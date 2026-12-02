@@ -7,11 +7,33 @@ const storage = require("./utils/storage");
 const publisher = require("./utils/publisher");
 const scheduler = require("./utils/scheduler");
 const quoteService = require("./utils/quoteService");
+const { generateQuoteImage } = require("./utils/imageGenerator");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
 app.use(express.json());
+
+/**
+ * Optional Dashboard PIN protection for cloud deployments.
+ * Active ONLY when process.env.DASHBOARD_PIN is configured in .env;
+ * completely transparent locally when unset.
+ */
+function requireDashboardPin(req, res, next) {
+  const configuredPin = (process.env.DASHBOARD_PIN || "").trim();
+  if (!configuredPin) {
+    return next();
+  }
+  const providedPin = (req.headers["x-dashboard-pin"] || "").trim();
+  if (providedPin && providedPin === configuredPin) {
+    return next();
+  }
+  return res.status(401).json({
+    success: false,
+    authRequired: true,
+    error: "Dashboard PIN required or invalid.",
+  });
+}
 
 // Serve frontend static assets with appropriate PWA & Service Worker headers
 app.use(
@@ -52,7 +74,7 @@ app.get("/api/scheduler", (req, res) => {
 });
 
 // Toggle scheduler active/paused state
-app.post("/api/scheduler/toggle", (req, res) => {
+app.post("/api/scheduler/toggle", requireDashboardPin, (req, res) => {
   try {
     const { active } = req.body;
     const newState = scheduler.toggleActive(active);
@@ -66,8 +88,30 @@ app.post("/api/scheduler/toggle", (req, res) => {
 // 2. Manual Publishing API
 // ==========================
 
+// Preview 9:16 quote frame (does not publish or write to DB/Cloudinary)
+app.post("/api/preview-frame", requireDashboardPin, async (req, res) => {
+  let tempPreviewPath = null;
+  try {
+    const { quote, author } = req.body;
+    if (!quote || !quote.trim()) {
+      return res.status(400).json({ success: false, error: "Please enter a quote to preview." });
+    }
+    const previewFile = path.join(__dirname, "reels", `preview_${Date.now()}.png`);
+    const gen = await generateQuoteImage(quote.trim(), previewFile, author || null);
+    tempPreviewPath = gen.filePath;
+    const dataUrl = `data:image/png;base64,${gen.buffer.toString("base64")}`;
+    res.json({ success: true, dataUrl, width: gen.width, height: gen.height });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  } finally {
+    if (tempPreviewPath && fs.existsSync(tempPreviewPath)) {
+      try { fs.unlinkSync(tempPreviewPath); } catch (_) {}
+    }
+  }
+});
+
 // Button A: Publish My Own Quote
-app.post("/api/publish/user-quote", async (req, res) => {
+app.post("/api/publish/user-quote", requireDashboardPin, async (req, res) => {
   try {
     const { quote } = req.body;
     if (!quote || !quote.trim()) {
@@ -86,7 +130,7 @@ app.post("/api/publish/user-quote", async (req, res) => {
 });
 
 // Button B: Generate & Publish Quote (AI Generated)
-app.post("/api/publish/generate-quote", async (req, res) => {
+app.post("/api/publish/generate-quote", requireDashboardPin, async (req, res) => {
   try {
     const { theme } = req.body;
     const post = await publisher.generateAndPublishQuote(theme || null);
@@ -101,7 +145,7 @@ app.post("/api/publish/generate-quote", async (req, res) => {
 });
 
 // Manual Action 3: Find From Internet & Publish Now (Internet Research)
-app.post("/api/publish/find-internet-quote", async (req, res) => {
+app.post("/api/publish/find-internet-quote", requireDashboardPin, async (req, res) => {
   try {
     const { theme } = req.body;
     const post = await publisher.findFromInternetAndPublish(theme || null);
@@ -169,7 +213,7 @@ app.get("/api/posts", (req, res) => {
 });
 
 // Retry a failed post
-app.post("/api/posts/:id/retry", async (req, res) => {
+app.post("/api/posts/:id/retry", requireDashboardPin, async (req, res) => {
   try {
     const { id } = req.params;
     const post = await publisher.retryPost(id);

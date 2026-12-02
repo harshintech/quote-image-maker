@@ -115,13 +115,47 @@ async function postReelToFacebook(videoSource, caption) {
       throw new Error(`Facebook Reels finish phase failed: ${JSON.stringify(finishRes.data)}`);
     }
 
-    console.log(`[Facebook Reels] ✅ Reel published successfully! Reel Video ID: ${videoId}`);
+    // Brief status check (poll up to 3 times) to catch immediate Meta processing errors
+    let processingStatus = "processing";
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        const statusRes = await axios.get(`https://graph.facebook.com/v23.0/${videoId}`, {
+          params: { fields: "status", access_token: token },
+          timeout: 15000,
+        });
+        const st = statusRes.data && statusRes.data.status ? statusRes.data.status : null;
+        if (st) {
+          processingStatus = st.video_status || "unknown";
+          const pubErr = st.publishing_phase && st.publishing_phase.error;
+          const procErr = st.processing_phase && st.processing_phase.error;
+          const upErr = st.uploading_phase && st.uploading_phase.error;
+          const phaseError = pubErr || procErr || upErr;
+          if (phaseError) {
+            throw new Error(`Facebook Reel processing error: ${phaseError.message || JSON.stringify(phaseError)}`);
+          }
+          if (processingStatus === "ready" || (st.publishing_phase && st.publishing_phase.status === "complete")) {
+            break;
+          }
+        }
+      } catch (pollErr) {
+        if (pollErr.message && pollErr.message.startsWith("Facebook Reel processing error")) {
+          throw pollErr;
+        }
+        // Ignore transient status-check errors if finish succeeded
+      }
+      if (attempt < 3) {
+        await new Promise((r) => setTimeout(r, 2000));
+      }
+    }
+
+    console.log(`[Facebook Reels] ✅ Reel published successfully! Reel Video ID: ${videoId} (status: ${processingStatus})`);
 
     return {
       success: true,
       id: videoId,
       post_id: videoId,
       mediaType: "reel",
+      processingStatus,
     };
   } catch (err) {
     throw formatFacebookError(err, "Facebook Reel publishing failed");

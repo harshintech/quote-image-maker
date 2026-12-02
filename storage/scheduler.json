@@ -5,11 +5,16 @@
     "01:00",
     "03:00",
     "05:00",
-    "09:30",
-    "11:30",
+    "09:00",
+    "10:00",
+    "11:00",
+    "12:00",
+    "13:00",
     "15:00",
-    "17:50",
-    "20:00"
+    "17:00",
+    "18:00",
+    "20:00",
+    "22:00"
   ],
   "slots": {
     "2026-11-22_09:30": {
@@ -131,10 +136,12 @@
       "date": "2026-12-02",
       "time": "11:30",
       "label": "11:30 AM",
-      "status": "scheduled",
-      "postId": null,
+      "status": "published",
+      "postId": "post_1796191224812_5oshu",
       "error": null,
-      "createdAt": "2026-12-02T04:49:21.280Z"
+      "createdAt": "2026-12-02T04:49:21.280Z",
+      "updatedAt": "2026-12-02T06:00:48.186Z",
+      "publishedAt": "2026-12-02T06:00:48.185Z"
     },
     "2026-12-02_15:00": {
       "id": "2026-12-02_15:00",
@@ -195,9 +202,93 @@
       "postId": null,
       "error": null,
       "createdAt": "2026-12-02T05:16:21.832Z"
+    },
+    "2026-12-02_09:00": {
+      "id": "2026-12-02_09:00",
+      "date": "2026-12-02",
+      "time": "09:00",
+      "label": "9:00 AM",
+      "status": "missed",
+      "postId": null,
+      "error": null,
+      "createdAt": "2026-12-02T06:03:53.475Z"
+    },
+    "2026-12-02_10:00": {
+      "id": "2026-12-02_10:00",
+      "date": "2026-12-02",
+      "time": "10:00",
+      "label": "10:00 AM",
+      "status": "missed",
+      "postId": null,
+      "error": null,
+      "createdAt": "2026-12-02T06:03:53.475Z"
+    },
+    "2026-12-02_11:00": {
+      "id": "2026-12-02_11:00",
+      "date": "2026-12-02",
+      "time": "11:00",
+      "label": "11:00 AM",
+      "status": "missed",
+      "postId": null,
+      "error": null,
+      "createdAt": "2026-12-02T06:03:53.475Z"
+    },
+    "2026-12-02_12:00": {
+      "id": "2026-12-02_12:00",
+      "date": "2026-12-02",
+      "time": "12:00",
+      "label": "12:00 PM",
+      "status": "published",
+      "postId": "post_1796193029577_l5df9",
+      "error": null,
+      "createdAt": "2026-12-02T06:03:53.475Z",
+      "updatedAt": "2026-12-02T06:30:48.379Z",
+      "publishedAt": "2026-12-02T06:30:48.378Z"
+    },
+    "2026-12-02_13:00": {
+      "id": "2026-12-02_13:00",
+      "date": "2026-12-02",
+      "time": "13:00",
+      "label": "1:00 PM",
+      "status": "published",
+      "postId": "post_1796196635565_j3na3",
+      "error": null,
+      "createdAt": "2026-12-02T06:03:53.475Z",
+      "updatedAt": "2026-12-02T07:30:56.611Z",
+      "publishedAt": "2026-12-02T07:30:56.608Z"
+    },
+    "2026-12-02_17:00": {
+      "id": "2026-12-02_17:00",
+      "date": "2026-12-02",
+      "time": "17:00",
+      "label": "5:00 PM",
+      "status": "scheduled",
+      "postId": null,
+      "error": null,
+      "createdAt": "2026-12-02T06:03:53.475Z"
+    },
+    "2026-12-02_18:00": {
+      "id": "2026-12-02_18:00",
+      "date": "2026-12-02",
+      "time": "18:00",
+      "label": "6:00 PM",
+      "status": "scheduled",
+      "postId": null,
+      "error": null,
+      "createdAt": "2026-12-02T06:03:53.475Z"
+    },
+    "2026-12-02_22:00": {
+      "id": "2026-12-02_22:00",
+      "date": "2026-12-02",
+      "time": "22:00",
+      "label": "10:00 PM",
+      "status": "scheduled",
+      "postId": null,
+      "error": null,
+      "createdAt": "2026-12-02T06:03:53.475Z"
     }
   },
-  "lastSuccessPostId": "post_1796188679165_00621",
+  "lastSuccessPostId": "post_1796196635565_j3na3",
   "lastFailPostId": null,
   "lastCheckTime": null
 }

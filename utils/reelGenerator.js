@@ -31,7 +31,7 @@ async function generateQuoteReel({ quoteText, author = null, id = null }) {
   // Step 1: Render 9:16 centered PNG frame
   await generateQuoteImage(quoteText, imagePath, author);
 
-  // Step 2: Encode 5-second 9:16 H.264 MP4 with silent AAC-LC audio stream (no song)
+  // Step 2: Encode 3-second 9:16 H.264 MP4 with 0.35s fade-in and silent AAC-LC audio stream (no song)
   const ffmpegArgs = [
     "-y",
     "-loop", "1",
@@ -40,6 +40,7 @@ async function generateQuoteReel({ quoteText, author = null, id = null }) {
     "-f", "lavfi",
     "-t", String(REEL_DURATION_SECONDS),
     "-i", "anullsrc=channel_layout=stereo:sample_rate=48000",
+    "-vf", "fade=t=in:st=0:d=0.35",
     "-c:v", "libx264",
     "-tune", "stillimage",
     "-preset", "fast",

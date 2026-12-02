@@ -18,6 +18,14 @@ const THEMES = [
   "Stoicism",
   "Discipline, self-respect and ambition",
   "Betrayal, silence and resilience",
+  "Anime-inspired warrior philosophy and pain",
+  "Samurai bushido, focus and mastery",
+  "Emotional detachment and mental toughness",
+  "Ego, humility and silent strength",
+  "Wealth, patience and calculated ambition",
+  "Trust, loyalty and cold reality",
+  "Heartbreak, healing and self-worth",
+  "Karma, destiny and passing time",
 ];
 
 // Stopwords for lexical token similarity
@@ -104,16 +112,14 @@ async function getEmbedding(text) {
 }
 
 /**
- * Checks quote against entire historical database for:
- * 1. Exact match
- * 2. Lexical word overlap (Jaccard > 0.60)
- * 3. Semantic similarity (Cosine > 0.79)
+ * Fast local-only uniqueness check (exact match + lexical Jaccard overlap).
+ * Safe to run before external OpenAI calls to filter known duplicates instantly.
  */
-async function checkUniqueness(candidateText) {
+function checkLocalUniqueness(candidateText, preloadedQuotes = null) {
   const normalizedCandidate = storage.normalizeQuote(candidateText);
-  const allQuotes = storage.getAllQuotes();
+  const allQuotes = preloadedQuotes || storage.getAllQuotes();
 
-  // 1. Exact duplicate check
+  // 1. Exact duplicate check against ALL historical quotes
   for (const q of allQuotes) {
     if (q.normalizedText === normalizedCandidate) {
       return {
@@ -122,13 +128,13 @@ async function checkUniqueness(candidateText) {
         matchedQuoteId: q.id,
         matchedQuoteText: q.text,
         rejectionReason: `Exact duplicate of quote #${q.id}`,
-        embedding: null,
       };
     }
   }
 
-  // 2. Lexical token overlap check
+  // 2. Lexical token overlap check (excluding redundant rejected_duplicate rows for speed)
   for (const q of allQuotes) {
+    if (q.status === "rejected_duplicate") continue;
     const jaccard = getJaccardSimilarity(candidateText, q.text);
     if (jaccard > 0.60) {
       return {
@@ -137,21 +143,39 @@ async function checkUniqueness(candidateText) {
         matchedQuoteId: q.id,
         matchedQuoteText: q.text,
         rejectionReason: `High lexical overlap (${(jaccard * 100).toFixed(0)}%) with quote #${q.id}`,
-        embedding: null,
       };
     }
   }
 
-  // 3. Semantic embedding check
+  return { isUnique: true, similarityScore: 0, matchedQuoteId: null, rejectionReason: null };
+}
+
+/**
+ * Checks quote against entire historical database for:
+ * 1. Exact match
+ * 2. Lexical word overlap (Jaccard > 0.60)
+ * 3. Semantic similarity (Cosine > 0.79)
+ */
+async function checkUniqueness(candidateText) {
+  const allQuotes = storage.getAllQuotes();
+  const localCheck = checkLocalUniqueness(candidateText, allQuotes);
+  if (!localCheck.isUnique) {
+    return { ...localCheck, embedding: null };
+  }
+
+  // 3. Semantic embedding check against separated embeddings cache
   const candidateEmbedding = await getEmbedding(candidateText);
+  const embeddingsMap = storage.getAllEmbeddings();
 
   let maxSimilarity = 0;
   let closestQuote = null;
 
   if (candidateEmbedding) {
     for (const q of allQuotes) {
-      if (q.embedding && Array.isArray(q.embedding)) {
-        const sim = cosineSimilarity(candidateEmbedding, q.embedding);
+      if (q.status === "rejected_duplicate") continue;
+      const storedVec = q.embedding || embeddingsMap[q.id];
+      if (storedVec && Array.isArray(storedVec)) {
+        const sim = cosineSimilarity(candidateEmbedding, storedVec);
         if (sim > maxSimilarity) {
           maxSimilarity = sim;
           closestQuote = q;
@@ -219,24 +243,27 @@ async function generateRawQuote(theme, attemptNumber = 1) {
     .join("\n");
 
   const lengthVariations = [
-    "A single sharp, impactful sentence (10-18 words).",
-    "Two concise, hard-hitting sentences (20-35 words).",
-    "A short philosophical observation of 2 to 3 sentences (30-50 words).",
+    "A single short, sharp sentence (8-16 words).",
+    "Two very short, direct sentences (12-24 words total).",
+    "A clear, punchy 2-line life truth (14-26 words).",
   ];
   const requestedLength = lengthVariations[attemptNumber % lengthVariations.length];
 
-  const systemPrompt = `You are a master philosopher, strategist, and keen observer of human nature writing for the elite publication 'Everytime Winning'.
-Your task is to write a single, completely original, thought-provoking philosophical quote.
+  const systemPrompt = `You write powerful, viral quotes for the Facebook Reels page 'Everytime Winning' (audience: India & worldwide).
 
 THEME: ${theme}
 TARGET LENGTH: ${requestedLength}
 
-CRITICAL RULES:
-1. NEVER write generic motivational cliches (ABSOLUTELY NO: "never give up", "believe in yourself", "chase your dreams", "stay positive", "keep grinding", "the light will shine").
-2. NEVER attribute the quote to any person, philosopher, or figure (NO "- Marcus Aurelius", NO "- Sun Tzu", NO quotation marks around the whole quote).
-3. Quotes should feel like heavy, timeless observations about human nature, power, silence, resilience, or destiny.
-4. Avoid formulaic structures like "X is not Y, it is Z" or "The one who X will always Y".
-5. Return ONLY the quote text itself. Do not include introductory text, explanations, or quotes.`;
+LANGUAGE STYLE (EXTREMELY IMPORTANT):
+- Use VERY SIMPLE, EASY, EVERYDAY ENGLISH that any student or regular person across India and the world understands in 2 seconds.
+- Use common daily words (like: silence, respect, focus, time, pain, peace, work, people, trust, mind, alone, calm, strong, loyalty, truth, habits).
+- STRICTLY AVOID difficult, rare, fancy, poetic, or bookish words (NO words like: "superfluous", "tranquility", "oblivion", "acquiescence", "vicissitude", "unyielding", "relentless abyss", "forged in the crucible", "reverence", "decrees").
+- Keep sentences short and direct. Easy to read in 3 seconds on a phone screen.
+
+OTHER CRITICAL RULES:
+1. NEVER write generic boring cliches ("never give up", "believe in yourself", "chase your dreams", "stay positive", "keep grinding").
+2. NEVER attribute the quote to any person or author (NO "- Marcus Aurelius", NO "- Sun Tzu", NO wrapping quotation marks).
+3. Return ONLY the clean quote text itself — no intro, no hashtags, no quotes.`;
 
   const userPrompt = `Generate a fresh, unique quote exploring the theme of "${theme}".
 
@@ -333,6 +360,7 @@ module.exports = {
   THEMES,
   generateUniqueQuote,
   checkUniqueness,
+  checkLocalUniqueness,
   getEmbedding,
   cosineSimilarity,
   getJaccardSimilarity,

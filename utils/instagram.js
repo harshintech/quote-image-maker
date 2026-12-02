@@ -12,12 +12,12 @@ const INSTAGRAM_CONFIG = {
 };
 
 /**
- * Publishes an image to Instagram Business account.
- * Preserved for future use.
+ * Publishes a 9:16 Reel (or image) to Instagram Business account.
+ * Preserved for future use (currently disabled via INSTAGRAM_CONFIG.ENABLED = false).
  */
-async function postToInstagram(imageUrl, caption) {
+async function postToInstagram(mediaUrl, caption, options = {}) {
   if (!INSTAGRAM_CONFIG.ENABLED) {
-    console.log("ℹ️ Instagram publishing is currently disabled. Skipping Instagram post.");
+    console.log("ℹ️ Instagram publishing is currently disabled. Skipping Instagram Reel.");
     return { skipped: true, reason: "Instagram disabled per configuration" };
   }
 
@@ -28,23 +28,33 @@ async function postToInstagram(imageUrl, caption) {
     throw new Error("Instagram credentials missing in environment variables.");
   }
 
+  const isVideo = options.isVideo !== undefined ? options.isVideo : /\.(mp4|mov|webm)(\?.*)?$/i.test(mediaUrl || "");
+
   try {
+    const params = isVideo
+      ? {
+          media_type: "REELS",
+          video_url: mediaUrl,
+          caption,
+          share_to_feed: true,
+          access_token: token,
+        }
+      : {
+          image_url: mediaUrl,
+          caption,
+          access_token: token,
+        };
+
     const media = await axios.post(
       `https://graph.facebook.com/v23.0/${igId}/media`,
       null,
-      {
-        params: {
-          image_url: imageUrl,
-          caption,
-          access_token: token,
-        },
-      }
+      { params }
     );
 
     const creationId = media.data.id;
 
-    // Wait for Instagram to finish container processing
-    await sleep(5000);
+    // Wait for Instagram container processing (longer for Reels)
+    await sleep(isVideo ? 10000 : 5000);
 
     const publish = await axios.post(
       `https://graph.facebook.com/v23.0/${igId}/media_publish`,

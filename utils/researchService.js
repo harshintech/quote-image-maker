@@ -15,28 +15,64 @@ const axios = require("axios");
 const storage = require("./storage");
 const quoteService = require("./quoteService");
 
-// The 25 themes requested by the user
+// 50+ Diverse Categories spanning Philosophy, Anime, Dark Psychology, Strategy, Mindset & Life
 const RESEARCH_THEMES = [
+  // Anime & Warrior Philosophy
+  "Anime wisdom & mindset",
+  "Anime pain, loss & growth",
+  "Anime villains & harsh truth",
+  "Warrior mindset",
+  "Samurai & bushido code",
+  "Lone wolf & solitude",
+
+  // Dark Psychology, Power & Strategy
   "Dark psychology",
-  "Human nature",
+  "Manipulation & human behavior",
   "Power and influence",
-  "Manipulation",
-  "Philosophy",
+  "Silence & observation",
+  "Emotional mastery & detachment",
+  "Trust, loyalty & betrayal",
+  "Respect & boundaries",
+  "Ego & humility",
+  "Betrayal",
+
+  // Stoicism, Discipline & Mindset
   "Stoicism",
   "Discipline",
   "Self-control",
+  "Consistency & hard work",
+  "Focus & obsession",
+  "Mental toughness",
+  "Resilience",
+  "Overcoming failure",
+  "Comfort zone & growth",
+  "Confidence & self-worth",
+
+  // Success, Wealth, Leadership & Strategy
   "Success and failure",
   "Money and ambition",
-  "Loneliness and sadness",
-  "Love and heartbreak",
-  "Betrayal",
-  "Resilience",
-  "Warrior mindset",
+  "Wealth & financial wisdom",
   "Kings and empires",
-  "Ancient wisdom",
+  "Great leaders & conquerors",
   "Political philosophy",
+  "Strategy & war",
+  "Legacy & purpose",
+
+  // Deep Philosophy, Pain, Love & Life
+  "Philosophy",
+  "Ancient wisdom",
+  "Eastern & Zen wisdom",
+  "Monk & spiritual wisdom",
+  "Human nature",
   "Life lessons",
+  "Harsh truths & reality",
+  "Loneliness and sadness",
+  "Pain, healing & strength",
+  "Heartbreak & letting go",
+  "Love and heartbreak",
+  "Karma & destiny",
   "Death and time",
+  "Patience & timing",
   "Nature",
   "Freedom",
   "Fear",
@@ -44,56 +80,70 @@ const RESEARCH_THEMES = [
   "Weakness and strength",
 ];
 
-// Curated directory of 60+ notable historical authors and thinkers
+// Curated directory of 65+ notable historical authors, strategists, thinkers & creators
 const AUTHOR_REGISTRY = [
   // Stoics & Ancient Philosophers
-  { name: "Marcus Aurelius", wiki: "Marcus_Aurelius", themes: ["Stoicism", "Discipline", "Death and time", "Self-control"] },
-  { name: "Seneca the Younger", wiki: "Seneca_the_Younger", themes: ["Stoicism", "Philosophy", "Death and time", "Resilience"] },
-  { name: "Epictetus", wiki: "Epictetus", themes: ["Stoicism", "Self-control", "Freedom", "Discipline"] },
-  { name: "Zeno of Citium", wiki: "Zeno_of_Citium", themes: ["Stoicism", "Philosophy", "Ancient wisdom"] },
-  { name: "Cicero", wiki: "Cicero", themes: ["Philosophy", "Ancient wisdom", "Political philosophy", "Human nature"] },
-  { name: "Aristotle", wiki: "Aristotle", themes: ["Philosophy", "Courage", "Ancient wisdom", "Life lessons"] },
+  { name: "Marcus Aurelius", wiki: "Marcus_Aurelius", themes: ["Stoicism", "Discipline", "Death and time", "Self-control", "Emotional mastery & detachment"] },
+  { name: "Seneca the Younger", wiki: "Seneca_the_Younger", themes: ["Stoicism", "Philosophy", "Death and time", "Resilience", "Patience & timing"] },
+  { name: "Epictetus", wiki: "Epictetus", themes: ["Stoicism", "Self-control", "Freedom", "Discipline", "Mental toughness"] },
+  { name: "Zeno of Citium", wiki: "Zeno_of_Citium", themes: ["Stoicism", "Philosophy", "Ancient wisdom", "Silence & observation"] },
+  { name: "Cicero", wiki: "Cicero", themes: ["Philosophy", "Ancient wisdom", "Political philosophy", "Human nature", "Legacy & purpose"] },
+  { name: "Aristotle", wiki: "Aristotle", themes: ["Philosophy", "Courage", "Ancient wisdom", "Life lessons", "Consistency & hard work"] },
   { name: "Plato", wiki: "Plato", themes: ["Philosophy", "Ancient wisdom", "Kings and empires", "Political philosophy"] },
-  { name: "Socrates", wiki: "Socrates", themes: ["Philosophy", "Ancient wisdom", "Life lessons"] },
-  { name: "Heraclitus", wiki: "Heraclitus", themes: ["Philosophy", "Nature", "Death and time"] },
+  { name: "Socrates", wiki: "Socrates", themes: ["Philosophy", "Ancient wisdom", "Life lessons", "Ego & humility"] },
+  { name: "Heraclitus", wiki: "Heraclitus", themes: ["Philosophy", "Nature", "Death and time", "Harsh truths & reality"] },
+  { name: "Diogenes of Sinope", wiki: "Diogenes_of_Sinope", themes: ["Philosophy", "Freedom", "Harsh truths & reality", "Ego & humility"] },
 
   // Power, Strategy, War & Machiavellianism
-  { name: "Niccolò Machiavelli", wiki: "Niccolò_Machiavelli", themes: ["Power and influence", "Dark psychology", "Human nature", "Kings and empires", "Political philosophy"] },
-  { name: "Sun Tzu", wiki: "Sun_Tzu", themes: ["Warrior mindset", "Power and influence", "Courage", "Discipline"] },
-  { name: "Carl von Clausewitz", wiki: "Carl_von_Clausewitz", themes: ["Warrior mindset", "Power and influence", "Kings and empires"] },
-  { name: "Baltasar Gracián", wiki: "Baltasar_Gracián", themes: ["Power and influence", "Dark psychology", "Human nature", "Self-control"] },
-  { name: "François de La Rochefoucauld", wiki: "François_de_La_Rochefoucauld", themes: ["Dark psychology", "Human nature", "Betrayal", "Love and heartbreak"] },
-  { name: "Thucydides", wiki: "Thucydides", themes: ["Power and influence", "Political philosophy", "Kings and empires"] },
-  { name: "Julius Caesar", wiki: "Julius_Caesar", themes: ["Kings and empires", "Warrior mindset", "Courage", "Power and influence"] },
-  { name: "Alexander the Great", wiki: "Alexander_the_Great", themes: ["Kings and empires", "Courage", "Ambition", "Warrior mindset"] },
-  { name: "Napoleon Bonaparte", wiki: "Napoleon_I_of_France", themes: ["Kings and empires", "Power and influence", "Ambition", "Warrior mindset"] },
+  { name: "Niccolò Machiavelli", wiki: "Niccolò_Machiavelli", themes: ["Power and influence", "Dark psychology", "Human nature", "Kings and empires", "Political philosophy", "Manipulation & human behavior"] },
+  { name: "Sun Tzu", wiki: "Sun_Tzu", themes: ["Warrior mindset", "Power and influence", "Courage", "Discipline", "Strategy & war"] },
+  { name: "Carl von Clausewitz", wiki: "Carl_von_Clausewitz", themes: ["Warrior mindset", "Power and influence", "Kings and empires", "Strategy & war"] },
+  { name: "Baltasar Gracián", wiki: "Baltasar_Gracián", themes: ["Power and influence", "Dark psychology", "Human nature", "Self-control", "Silence & observation"] },
+  { name: "François de La Rochefoucauld", wiki: "François_de_La_Rochefoucauld", themes: ["Dark psychology", "Human nature", "Betrayal", "Love and heartbreak", "Ego & humility"] },
+  { name: "Thucydides", wiki: "Thucydides", themes: ["Power and influence", "Political philosophy", "Kings and empires", "Strategy & war"] },
+  { name: "Julius Caesar", wiki: "Julius_Caesar", themes: ["Kings and empires", "Warrior mindset", "Courage", "Power and influence", "Great leaders & conquerors"] },
+  { name: "Alexander the Great", wiki: "Alexander_the_Great", themes: ["Kings and empires", "Courage", "Money and ambition", "Warrior mindset", "Great leaders & conquerors"] },
+  { name: "Napoleon Bonaparte", wiki: "Napoleon_I_of_France", themes: ["Kings and empires", "Power and influence", "Money and ambition", "Warrior mindset", "Great leaders & conquerors"] },
+  { name: "Winston Churchill", wiki: "Winston_Churchill", themes: ["Courage", "Resilience", "Great leaders & conquerors", "Overcoming failure"] },
 
   // Existential, Psychological & Deep Thinkers
-  { name: "Friedrich Nietzsche", wiki: "Friedrich_Nietzsche", themes: ["Power and influence", "Loneliness and sadness", "Philosophy", "Weakness and strength", "Resilience"] },
-  { name: "Arthur Schopenhauer", wiki: "Arthur_Schopenhauer", themes: ["Loneliness and sadness", "Human nature", "Philosophy", "Death and time"] },
-  { name: "Carl Jung", wiki: "Carl_Jung", themes: ["Dark psychology", "Human nature", "Philosophy", "Fear"] },
-  { name: "Fyodor Dostoevsky", wiki: "Fyodor_Dostoevsky", themes: ["Human nature", "Dark psychology", "Loneliness and sadness", "Life lessons"] },
-  { name: "Leo Tolstoy", wiki: "Leo_Tolstoy", themes: ["Life lessons", "Philosophy", "Love and heartbreak", "Death and time"] },
-  { name: "Albert Camus", wiki: "Albert_Camus", themes: ["Philosophy", "Freedom", "Resilience", "Loneliness and sadness"] },
-  { name: "Franz Kafka", wiki: "Franz_Kafka", themes: ["Loneliness and sadness", "Fear", "Life lessons"] },
+  { name: "Friedrich Nietzsche", wiki: "Friedrich_Nietzsche", themes: ["Power and influence", "Loneliness and sadness", "Philosophy", "Weakness and strength", "Resilience", "Lone wolf & solitude"] },
+  { name: "Arthur Schopenhauer", wiki: "Arthur_Schopenhauer", themes: ["Loneliness and sadness", "Human nature", "Philosophy", "Death and time", "Lone wolf & solitude"] },
+  { name: "Carl Jung", wiki: "Carl_Jung", themes: ["Dark psychology", "Human nature", "Philosophy", "Fear", "Manipulation & human behavior"] },
+  { name: "Fyodor Dostoevsky", wiki: "Fyodor_Dostoevsky", themes: ["Human nature", "Dark psychology", "Loneliness and sadness", "Life lessons", "Pain, healing & strength"] },
+  { name: "Leo Tolstoy", wiki: "Leo_Tolstoy", themes: ["Life lessons", "Philosophy", "Love and heartbreak", "Death and time", "Patience & timing"] },
+  { name: "Albert Camus", wiki: "Albert_Camus", themes: ["Philosophy", "Freedom", "Resilience", "Loneliness and sadness", "Mental toughness"] },
+  { name: "Franz Kafka", wiki: "Franz_Kafka", themes: ["Loneliness and sadness", "Fear", "Life lessons", "Harsh truths & reality"] },
   { name: "Søren Kierkegaard", wiki: "Søren_Kierkegaard", themes: ["Philosophy", "Loneliness and sadness", "Fear", "Life lessons"] },
   { name: "Michel de Montaigne", wiki: "Michel_de_Montaigne", themes: ["Philosophy", "Human nature", "Death and time", "Life lessons"] },
   { name: "Baruch Spinoza", wiki: "Baruch_Spinoza", themes: ["Philosophy", "Freedom", "Nature", "Ancient wisdom"] },
-  { name: "Blaise Pascal", wiki: "Blaise_Pascal", themes: ["Human nature", "Philosophy", "Death and time"] },
-  { name: "Voltaire", wiki: "Voltaire", themes: ["Philosophy", "Freedom", "Political philosophy"] },
+  { name: "Blaise Pascal", wiki: "Blaise_Pascal", themes: ["Human nature", "Philosophy", "Death and time", "Silence & observation"] },
+  { name: "Voltaire", wiki: "Voltaire", themes: ["Philosophy", "Freedom", "Political philosophy", "Harsh truths & reality"] },
+  { name: "Viktor Frankl", wiki: "Viktor_Frankl", themes: ["Resilience", "Pain, healing & strength", "Mental toughness", "Legacy & purpose"] },
+  { name: "George Orwell", wiki: "George_Orwell", themes: ["Political philosophy", "Manipulation & human behavior", "Harsh truths & reality", "Freedom"] },
+  { name: "Oscar Wilde", wiki: "Oscar_Wilde", themes: ["Human nature", "Life lessons", "Love and heartbreak", "Harsh truths & reality"] },
+  { name: "Mark Twain", wiki: "Mark_Twain", themes: ["Human nature", "Courage", "Life lessons", "Harsh truths & reality"] },
 
-  // Eastern Wisdom, Warriors & Poets
-  { name: "Miyamoto Musashi", wiki: "Miyamoto_Musashi", themes: ["Warrior mindset", "Discipline", "Self-control", "Weakness and strength"] },
-  { name: "Laozi", wiki: "Laozi", themes: ["Ancient wisdom", "Nature", "Philosophy", "Weakness and strength"] },
-  { name: "Confucius", wiki: "Confucius", themes: ["Ancient wisdom", "Discipline", "Life lessons", "Philosophy"] },
-  { name: "Chuang Tzu", wiki: "Zhuangzi", themes: ["Ancient wisdom", "Freedom", "Nature", "Philosophy"] },
-  { name: "Kahlil Gibran", wiki: "Kahlil_Gibran", themes: ["Love and heartbreak", "Life lessons", "Sadness", "Death and time"] },
+  // Eastern Wisdom, Warriors, Monks & Martial Philosophers
+  { name: "Miyamoto Musashi", wiki: "Miyamoto_Musashi", themes: ["Warrior mindset", "Samurai & bushido code", "Discipline", "Self-control", "Weakness and strength"] },
+  { name: "Bruce Lee", wiki: "Bruce_Lee", themes: ["Warrior mindset", "Discipline", "Mental toughness", "Focus & obsession", "Adaptability"] },
+  { name: "Laozi", wiki: "Laozi", themes: ["Ancient wisdom", "Eastern & Zen wisdom", "Nature", "Philosophy", "Weakness and strength", "Silence & observation"] },
+  { name: "Confucius", wiki: "Confucius", themes: ["Ancient wisdom", "Eastern & Zen wisdom", "Discipline", "Life lessons", "Patience & timing"] },
+  { name: "Chuang Tzu", wiki: "Zhuangzi", themes: ["Ancient wisdom", "Eastern & Zen wisdom", "Freedom", "Nature", "Philosophy"] },
+  { name: "Rumi", wiki: "Rumi", themes: ["Love and heartbreak", "Heartbreak & letting go", "Pain, healing & strength", "Monk & spiritual wisdom"] },
+  { name: "Kahlil Gibran", wiki: "Kahlil_Gibran", themes: ["Love and heartbreak", "Life lessons", "Loneliness and sadness", "Death and time", "Pain, healing & strength"] },
+  { name: "Gautama Buddha", wiki: "Gautama_Buddha", themes: ["Monk & spiritual wisdom", "Eastern & Zen wisdom", "Emotional mastery & detachment", "Karma & destiny"] },
+  { name: "Alan Watts", wiki: "Alan_Watts", themes: ["Eastern & Zen wisdom", "Philosophy", "Nature", "Overcoming failure"] },
 
-  // Resilience, Discipline, Independence & Ambition
-  { name: "Ralph Waldo Emerson", wiki: "Ralph_Waldo_Emerson", themes: ["Self-control", "Resilience", "Freedom", "Nature"] },
-  { name: "Henry David Thoreau", wiki: "Henry_David_Thoreau", themes: ["Freedom", "Nature", "Discipline", "Solitude"] },
-  { name: "Abraham Lincoln", wiki: "Abraham_Lincoln", themes: ["Resilience", "Kings and empires", "Courage", "Discipline"] },
-  { name: "Theodore Roosevelt", wiki: "Theodore_Roosevelt", themes: ["Courage", "Warrior mindset", "Discipline", "Resilience"] },
+  // Resilience, Wealth, Science, Discipline & Independence
+  { name: "Ralph Waldo Emerson", wiki: "Ralph_Waldo_Emerson", themes: ["Self-control", "Resilience", "Freedom", "Nature", "Confidence & self-worth"] },
+  { name: "Henry David Thoreau", wiki: "Henry_David_Thoreau", themes: ["Freedom", "Nature", "Discipline", "Lone wolf & solitude"] },
+  { name: "Abraham Lincoln", wiki: "Abraham_Lincoln", themes: ["Resilience", "Kings and empires", "Courage", "Discipline", "Overcoming failure"] },
+  { name: "Theodore Roosevelt", wiki: "Theodore_Roosevelt", themes: ["Courage", "Warrior mindset", "Discipline", "Resilience", "Mental toughness"] },
+  { name: "Benjamin Franklin", wiki: "Benjamin_Franklin", themes: ["Wealth & financial wisdom", "Discipline", "Money and ambition", "Consistency & hard work"] },
+  { name: "Albert Einstein", wiki: "Albert_Einstein", themes: ["Success and failure", "Focus & obsession", "Philosophy", "Legacy & purpose"] },
+  { name: "Nikola Tesla", wiki: "Nikola_Tesla", themes: ["Lone wolf & solitude", "Focus & obsession", "Legacy & purpose", "Wealth & financial wisdom"] },
+  { name: "Hayao Miyazaki", wiki: "Hayao_Miyazaki", themes: ["Anime wisdom & mindset", "Nature", "Legacy & purpose"] },
 ];
 
 // Topic mapping to Wikiquote topic pages
@@ -105,18 +155,35 @@ const WIKI_TOPIC_PAGES = {
   "Courage": "Courage",
   "Fear": "Fear",
   "Warrior mindset": "War",
+  "Strategy & war": "War",
   "Ancient wisdom": "Wisdom",
+  "Eastern & Zen wisdom": "Zen",
+  "Monk & spiritual wisdom": "Meditation",
   "Life lessons": "Life",
   "Death and time": "Death",
+  "Patience & timing": "Patience",
   "Nature": "Nature",
   "Freedom": "Freedom",
   "Loneliness and sadness": "Solitude",
+  "Lone wolf & solitude": "Solitude",
   "Love and heartbreak": "Love",
+  "Heartbreak & letting go": "Love",
   "Betrayal": "Treason",
+  "Trust, loyalty & betrayal": "Loyalty",
   "Resilience": "Perseverance",
+  "Overcoming failure": "Failure",
+  "Success and failure": "Success",
+  "Money and ambition": "Ambition",
+  "Wealth & financial wisdom": "Wealth",
   "Kings and empires": "Leadership",
+  "Great leaders & conquerors": "Leadership",
   "Human nature": "Human_nature",
   "Political philosophy": "Politics",
+  "Silence & observation": "Silence",
+  "Ego & humility": "Pride",
+  "Karma & destiny": "Destiny",
+  "Weakness and strength": "Strength",
+  "Harsh truths & reality": "Truth",
 };
 
 // Wikiquote sections that must NEVER be scraped (contain links, bibliographies, photo captions, or disputed material)
@@ -144,9 +211,8 @@ const BLACKLISTED_SECTIONS = [
 ];
 
 // Verified Canonical Public-Domain Aphorisms Archive
-// Serves as an instant, verified primary-source repository with exact book/chapter citations
+// Only crisp, simple-English primary-source quotes (easy to read globally in 3 seconds)
 const CANONICAL_PRIMARY_ARCHIVE = [
-  // Marcus Aurelius - Meditations
   {
     text: "You have power over your mind - not outside events. Realize this, and you will find strength.",
     author: "Marcus Aurelius",
@@ -172,14 +238,6 @@ const CANONICAL_PRIMARY_ARCHIVE = [
     sourceUrl: "https://en.wikiquote.org/wiki/Marcus_Aurelius",
   },
   {
-    text: "When you arise in the morning think of what a privilege it is to be alive, to think, to enjoy, to love.",
-    author: "Marcus Aurelius",
-    work: "Meditations, Book II",
-    theme: "Life lessons",
-    sourceSite: "Wikiquote / Public Domain Literature",
-    sourceUrl: "https://en.wikiquote.org/wiki/Marcus_Aurelius",
-  },
-  {
     text: "Very little is needed to make a happy life; it is all within yourself, in your way of thinking.",
     author: "Marcus Aurelius",
     work: "Meditations, Book VII",
@@ -187,16 +245,6 @@ const CANONICAL_PRIMARY_ARCHIVE = [
     sourceSite: "Wikiquote / Public Domain Literature",
     sourceUrl: "https://en.wikiquote.org/wiki/Marcus_Aurelius",
   },
-  {
-    text: "To be like the rock that the waves keep crashing over. It stands unmoved and the raging of the sea falls still around it.",
-    author: "Marcus Aurelius",
-    work: "Meditations, Book IV, 49",
-    theme: "Resilience",
-    sourceSite: "Wikiquote / Public Domain Literature",
-    sourceUrl: "https://en.wikiquote.org/wiki/Marcus_Aurelius",
-  },
-
-  // Seneca - Letters from a Stoic
   {
     text: "We suffer more often in imagination than in reality.",
     author: "Seneca the Younger",
@@ -214,30 +262,12 @@ const CANONICAL_PRIMARY_ARCHIVE = [
     sourceUrl: "https://en.wikiquote.org/wiki/Seneca_the_Younger",
   },
   {
-    text: "He suffers more than necessary, who suffers before it is necessary.",
-    author: "Seneca the Younger",
-    work: "Moral Letters to Lucilius, Letter XCVIII",
-    theme: "Stoicism",
-    sourceSite: "Wikiquote / Public Domain Literature",
-    sourceUrl: "https://en.wikiquote.org/wiki/Seneca_the_Younger",
-  },
-  {
     text: "Difficulty strengthens the mind, as labor does the body.",
     author: "Seneca the Younger",
     work: "Moral Letters to Lucilius, Letter LXXI",
     theme: "Resilience",
     sourceSite: "Wikiquote / Public Domain Literature",
     sourceUrl: "https://en.wikiquote.org/wiki/Seneca_the_Younger",
-  },
-
-  // Epictetus - Enchiridion & Discourses
-  {
-    text: "Men are disturbed not by things, but by the view which they take of them.",
-    author: "Epictetus",
-    work: "Enchiridion, Ch. 5",
-    theme: "Philosophy",
-    sourceSite: "Wikiquote / Public Domain Literature",
-    sourceUrl: "https://en.wikiquote.org/wiki/Epictetus",
   },
   {
     text: "No man is free who is not master of himself.",
@@ -248,16 +278,6 @@ const CANONICAL_PRIMARY_ARCHIVE = [
     sourceUrl: "https://en.wikiquote.org/wiki/Epictetus",
   },
   {
-    text: "If anyone tells you that a certain person speaks ill of you, do not make excuses. Just answer: He was ignorant of my other faults, else he would not have mentioned these alone.",
-    author: "Epictetus",
-    work: "Enchiridion, Ch. 33",
-    theme: "Self-control",
-    sourceSite: "Wikiquote / Public Domain Literature",
-    sourceUrl: "https://en.wikiquote.org/wiki/Epictetus",
-  },
-
-  // Socrates
-  {
     text: "The only true wisdom is in knowing you know nothing.",
     author: "Socrates",
     work: "Reported by Plato in Apology",
@@ -265,24 +285,6 @@ const CANONICAL_PRIMARY_ARCHIVE = [
     sourceSite: "Wikiquote / Public Domain Literature",
     sourceUrl: "https://en.wikiquote.org/wiki/Socrates",
   },
-  {
-    text: "The unexamined life is not worth living.",
-    author: "Socrates",
-    work: "Plato, Apology 38a",
-    theme: "Life lessons",
-    sourceSite: "Wikiquote / Public Domain Literature",
-    sourceUrl: "https://en.wikiquote.org/wiki/Socrates",
-  },
-  {
-    text: "One should never do wrong in return, nor mistreat any man, no matter how one has been mistreated by him.",
-    author: "Socrates",
-    work: "Plato, Crito 49c",
-    theme: "Ancient wisdom",
-    sourceSite: "Wikiquote / Public Domain Literature",
-    sourceUrl: "https://en.wikiquote.org/wiki/Socrates",
-  },
-
-  // Niccolò Machiavelli - The Prince & Discourses on Livy
   {
     text: "Everyone sees what you appear to be, few experience what you really are.",
     author: "Niccolò Machiavelli",
@@ -292,40 +294,6 @@ const CANONICAL_PRIMARY_ARCHIVE = [
     sourceUrl: "https://en.wikiquote.org/wiki/Niccolò_Machiavelli",
   },
   {
-    text: "Men never do good unless necessity drives them to it.",
-    author: "Niccolò Machiavelli",
-    work: "Discourses on Livy, Book 1, Ch. 3",
-    theme: "Human nature",
-    sourceSite: "Wikiquote / Public Domain Literature",
-    sourceUrl: "https://en.wikiquote.org/wiki/Niccolò_Machiavelli",
-  },
-  {
-    text: "It is much safer to be feared than loved because love is preserved by the link of obligation which, owing to the baseness of men, is broken at every opportunity.",
-    author: "Niccolò Machiavelli",
-    work: "The Prince, Ch. 17",
-    theme: "Power and influence",
-    sourceSite: "Wikiquote / Public Domain Literature",
-    sourceUrl: "https://en.wikiquote.org/wiki/Niccolò_Machiavelli",
-  },
-  {
-    text: "The lion cannot protect himself from traps, and the fox cannot defend himself from wolves. One must therefore be a fox to recognize traps, and a lion to frighten wolves.",
-    author: "Niccolò Machiavelli",
-    work: "The Prince, Ch. 18",
-    theme: "Power and influence",
-    sourceSite: "Wikiquote / Public Domain Literature",
-    sourceUrl: "https://en.wikiquote.org/wiki/Niccolò_Machiavelli",
-  },
-  {
-    text: "A wise ruler ought never to keep faith when by doing so it would turn against his interests.",
-    author: "Niccolò Machiavelli",
-    work: "The Prince, Ch. 18",
-    theme: "Political philosophy",
-    sourceSite: "Wikiquote / Public Domain Literature",
-    sourceUrl: "https://en.wikiquote.org/wiki/Niccolò_Machiavelli",
-  },
-
-  // Sun Tzu - The Art of War
-  {
     text: "In the midst of chaos, there is also opportunity.",
     author: "Sun Tzu",
     work: "The Art of War, Ch. 5",
@@ -334,44 +302,10 @@ const CANONICAL_PRIMARY_ARCHIVE = [
     sourceUrl: "https://en.wikiquote.org/wiki/Sun_Tzu",
   },
   {
-    text: "Let your rapidity be that of the wind, your compactness that of the forest; in raid and plunder be like fire, is immovable like a mountain.",
-    author: "Sun Tzu",
-    work: "The Art of War, Ch. 7",
-    theme: "Warrior mindset",
-    sourceSite: "Wikiquote / Public Domain Literature",
-    sourceUrl: "https://en.wikiquote.org/wiki/Sun_Tzu",
-  },
-  {
-    text: "To know your Enemy, you must become your Enemy.",
-    author: "Sun Tzu",
-    work: "The Art of War, Ch. 3",
-    theme: "Power and influence",
-    sourceSite: "Wikiquote / Public Domain Literature",
-    sourceUrl: "https://en.wikiquote.org/wiki/Sun_Tzu",
-  },
-  {
-    text: "The supreme art of war is to subdue the enemy without fighting.",
-    author: "Sun Tzu",
-    work: "The Art of War, Ch. 3",
-    theme: "Power and influence",
-    sourceSite: "Wikiquote / Public Domain Literature",
-    sourceUrl: "https://en.wikiquote.org/wiki/Sun_Tzu",
-  },
-
-  // Miyamoto Musashi - The Book of Five Rings & Dokkōdō
-  {
     text: "There is nothing outside of yourself that can ever enable you to get better, stronger, richer, quicker, or smarter. Everything is within.",
     author: "Miyamoto Musashi",
     work: "The Book of Five Rings",
     theme: "Warrior mindset",
-    sourceSite: "Wikiquote / Public Domain Literature",
-    sourceUrl: "https://en.wikiquote.org/wiki/Miyamoto_Musashi",
-  },
-  {
-    text: "Think lightly of yourself and deeply of the world.",
-    author: "Miyamoto Musashi",
-    work: "Dokkōdō (The Path of Aloneness), Rule 2",
-    theme: "Discipline",
     sourceSite: "Wikiquote / Public Domain Literature",
     sourceUrl: "https://en.wikiquote.org/wiki/Miyamoto_Musashi",
   },
@@ -384,28 +318,10 @@ const CANONICAL_PRIMARY_ARCHIVE = [
     sourceUrl: "https://en.wikiquote.org/wiki/Miyamoto_Musashi",
   },
   {
-    text: "Today is victory over yourself of yesterday; tomorrow is your victory over lesser men.",
-    author: "Miyamoto Musashi",
-    work: "The Book of Five Rings, Water Scroll",
-    theme: "Weakness and strength",
-    sourceSite: "Wikiquote / Public Domain Literature",
-    sourceUrl: "https://en.wikiquote.org/wiki/Miyamoto_Musashi",
-  },
-
-  // Friedrich Nietzsche - Beyond Good and Evil & Twilight of the Idols
-  {
     text: "He who has a why to live can bear almost any how.",
     author: "Friedrich Nietzsche",
     work: "Twilight of the Idols, Maxims and Arrows #12",
     theme: "Resilience",
-    sourceSite: "Wikiquote / Public Domain Literature",
-    sourceUrl: "https://en.wikiquote.org/wiki/Friedrich_Nietzsche",
-  },
-  {
-    text: "Whoever fights monsters should see to it that in the process he does not become a monster. And if you gaze long enough into an abyss, the abyss will gaze back into you.",
-    author: "Friedrich Nietzsche",
-    work: "Beyond Good and Evil, Aphorism 146",
-    theme: "Dark psychology",
     sourceSite: "Wikiquote / Public Domain Literature",
     sourceUrl: "https://en.wikiquote.org/wiki/Friedrich_Nietzsche",
   },
@@ -418,86 +334,6 @@ const CANONICAL_PRIMARY_ARCHIVE = [
     sourceUrl: "https://en.wikiquote.org/wiki/Friedrich_Nietzsche",
   },
   {
-    text: "The higher we soar the smaller we appear to those who cannot fly.",
-    author: "Friedrich Nietzsche",
-    work: "Daybreak, Aphorism 574",
-    theme: "Loneliness and sadness",
-    sourceSite: "Wikiquote / Public Domain Literature",
-    sourceUrl: "https://en.wikiquote.org/wiki/Friedrich_Nietzsche",
-  },
-
-  // Baltasar Gracián - The Art of Worldly Wisdom
-  {
-    text: "Keep a matter in suspense; admiring suspense gives a reputation for greatness. Mystery has the air of wonder, and what is readily understood is lightly esteemed.",
-    author: "Baltasar Gracián",
-    work: "The Art of Worldly Wisdom, Maxim 3",
-    theme: "Dark psychology",
-    sourceSite: "Wikiquote / Public Domain Literature",
-    sourceUrl: "https://en.wikiquote.org/wiki/Baltasar_Gracián",
-  },
-  {
-    text: "Do not show your wounded finger; for everyone will knock against it.",
-    author: "Baltasar Gracián",
-    work: "The Art of Worldly Wisdom, Maxim 145",
-    theme: "Power and influence",
-    sourceSite: "Wikiquote / Public Domain Literature",
-    sourceUrl: "https://en.wikiquote.org/wiki/Baltasar_Gracián",
-  },
-  {
-    text: "Know how to refuse. One must not give way in everything to everybody. It is just as important to be able to deny as to be able to grant.",
-    author: "Baltasar Gracián",
-    work: "The Art of Worldly Wisdom, Maxim 70",
-    theme: "Self-control",
-    sourceSite: "Wikiquote / Public Domain Literature",
-    sourceUrl: "https://en.wikiquote.org/wiki/Baltasar_Gracián",
-  },
-
-  // François de La Rochefoucauld - Maxims
-  {
-    text: "We are so accustomed to disguise ourselves to others that in the end we become disguised to ourselves.",
-    author: "François de La Rochefoucauld",
-    work: "Maxims, Maxim 119",
-    theme: "Human nature",
-    sourceSite: "Wikiquote / Public Domain Literature",
-    sourceUrl: "https://en.wikiquote.org/wiki/François_de_La_Rochefoucauld",
-  },
-  {
-    text: "Hypocrisy is the tribute that vice pays to virtue.",
-    author: "François de La Rochefoucauld",
-    work: "Maxims, Maxim 218",
-    theme: "Dark psychology",
-    sourceSite: "Wikiquote / Public Domain Literature",
-    sourceUrl: "https://en.wikiquote.org/wiki/François_de_La_Rochefoucauld",
-  },
-  {
-    text: "We often forgive those who bore us, but we cannot forgive those whom we bore.",
-    author: "François de La Rochefoucauld",
-    work: "Maxims, Maxim 304",
-    theme: "Human nature",
-    sourceSite: "Wikiquote / Public Domain Literature",
-    sourceUrl: "https://en.wikiquote.org/wiki/François_de_La_Rochefoucauld",
-  },
-
-  // Arthur Schopenhauer
-  {
-    text: "A man can be himself only so long as he is alone; and if he does not love solitude, he will not love freedom; for it is only when he is alone that he is really free.",
-    author: "Arthur Schopenhauer",
-    work: "Essays and Aphorisms, On Solitude",
-    theme: "Loneliness and sadness",
-    sourceSite: "Wikiquote / Public Domain Literature",
-    sourceUrl: "https://en.wikiquote.org/wiki/Arthur_Schopenhauer",
-  },
-  {
-    text: "Talent hits a target no one else can hit; Genius hits a target no one else can see.",
-    author: "Arthur Schopenhauer",
-    work: "The World as Will and Representation, Vol. 2",
-    theme: "Success and failure",
-    sourceSite: "Wikiquote / Public Domain Literature",
-    sourceUrl: "https://en.wikiquote.org/wiki/Arthur_Schopenhauer",
-  },
-
-  // Carl Jung
-  {
     text: "Until you make the unconscious conscious, it will direct your life and you will call it fate.",
     author: "Carl Jung",
     work: "Collected Works, Vol. 9",
@@ -506,44 +342,10 @@ const CANONICAL_PRIMARY_ARCHIVE = [
     sourceUrl: "https://en.wikiquote.org/wiki/Carl_Jung",
   },
   {
-    text: "Knowing your own darkness is the best method for dealing with the darknesses of other people.",
-    author: "Carl Jung",
-    work: "Letters of C.G. Jung, Vol. 1",
-    theme: "Human nature",
-    sourceSite: "Wikiquote / Public Domain Literature",
-    sourceUrl: "https://en.wikiquote.org/wiki/Carl_Jung",
-  },
-  {
-    text: "The most terrifying thing is to accept oneself completely.",
-    author: "Carl Jung",
-    work: "Collected Works, Vol. 11",
-    theme: "Courage",
-    sourceSite: "Wikiquote / Public Domain Literature",
-    sourceUrl: "https://en.wikiquote.org/wiki/Carl_Jung",
-  },
-
-  // Laozi - Tao Te Ching
-  {
-    text: "He who controls others may be powerful, but he who has mastered himself is mightier still.",
-    author: "Laozi",
-    work: "Tao Te Ching, Ch. 33",
-    theme: "Self-control",
-    sourceSite: "Wikiquote / Public Domain Literature",
-    sourceUrl: "https://en.wikiquote.org/wiki/Laozi",
-  },
-  {
-    text: "The journey of a thousand miles begins with a single step.",
-    author: "Laozi",
-    work: "Tao Te Ching, Ch. 64",
-    theme: "Ancient wisdom",
-    sourceSite: "Wikiquote / Public Domain Literature",
-    sourceUrl: "https://en.wikiquote.org/wiki/Laozi",
-  },
-  {
     text: "Silence is a source of great strength.",
     author: "Laozi",
     work: "Tao Te Ching",
-    theme: "Ancient wisdom",
+    theme: "Silence & observation",
     sourceSite: "Wikiquote / Public Domain Literature",
     sourceUrl: "https://en.wikiquote.org/wiki/Laozi",
   },
@@ -555,8 +357,6 @@ const CANONICAL_PRIMARY_ARCHIVE = [
     sourceSite: "Wikiquote / Public Domain Literature",
     sourceUrl: "https://en.wikiquote.org/wiki/Laozi",
   },
-
-  // Confucius
   {
     text: "The man who moves a mountain begins by carrying away small stones.",
     author: "Confucius",
@@ -573,8 +373,6 @@ const CANONICAL_PRIMARY_ARCHIVE = [
     sourceSite: "Wikiquote / Public Domain Literature",
     sourceUrl: "https://en.wikiquote.org/wiki/Confucius",
   },
-
-  // Aristotle
   {
     text: "We are what we repeatedly do. Excellence, then, is not an act, but a habit.",
     author: "Aristotle",
@@ -582,42 +380,6 @@ const CANONICAL_PRIMARY_ARCHIVE = [
     theme: "Discipline",
     sourceSite: "Wikiquote / Public Domain Literature",
     sourceUrl: "https://en.wikiquote.org/wiki/Aristotle",
-  },
-  {
-    text: "Courage is the first of human qualities because it is the quality which guarantees the others.",
-    author: "Aristotle",
-    work: "Nicomachean Ethics, Book III",
-    theme: "Courage",
-    sourceSite: "Wikiquote / Public Domain Literature",
-    sourceUrl: "https://en.wikiquote.org/wiki/Aristotle",
-  },
-
-  // Ralph Waldo Emerson
-  {
-    text: "To be yourself in a world that is constantly trying to make you something else is the greatest accomplishment.",
-    author: "Ralph Waldo Emerson",
-    work: "Self-Reliance",
-    theme: "Freedom",
-    sourceSite: "Wikiquote / Public Domain Literature",
-    sourceUrl: "https://en.wikiquote.org/wiki/Ralph_Waldo_Emerson",
-  },
-  {
-    text: "Our greatest glory is not in never failing, but in rising up every time we fail.",
-    author: "Ralph Waldo Emerson",
-    work: "Essays",
-    theme: "Resilience",
-    sourceSite: "Wikiquote / Public Domain Literature",
-    sourceUrl: "https://en.wikiquote.org/wiki/Ralph_Waldo_Emerson",
-  },
-
-  // Julius Caesar & Kings
-  {
-    text: "It is easier to find men who will volunteer to die, than to find those who are willing to endure pain with patience.",
-    author: "Julius Caesar",
-    work: "The Gallic War, Book VII",
-    theme: "Kings and empires",
-    sourceSite: "Wikiquote / Public Domain Literature",
-    sourceUrl: "https://en.wikiquote.org/wiki/Julius_Caesar",
   },
   {
     text: "There is nothing impossible to him who will try.",
@@ -684,12 +446,22 @@ function validateEnglishQuotation(text) {
   // Strip outer quotes if wrapped
   clean = clean.replace(/^["'“‘]+|["'”’]+$/g, "").trim();
 
-  // 1. Length validation (perfect for social cards)
+  // 1. Length validation (short & punchy so readers finish easily on 3s Reels)
   if (clean.length < 25) {
     return { valid: false, reason: `Too short (${clean.length} chars)` };
   }
-  if (clean.length > 340) {
-    return { valid: false, reason: `Too long (${clean.length} chars)` };
+  if (clean.length > 220) {
+    return { valid: false, reason: `Too long for fast 3s reading (${clean.length} chars)` };
+  }
+
+  // Reject archaic / Shakespearean English hard for everyday readers
+  if (/\b(thou|thee|thy|thine|hath|doth|ere|whence|wherefore|whilst|aught|unto|nay|ye|methinks|forsooth|shalt)\b/i.test(clean)) {
+    return { valid: false, reason: "Contains archaic English words" };
+  }
+
+  // Reject dense academic multi-semicolon text
+  if ((clean.match(/;/g) || []).length > 1) {
+    return { valid: false, reason: "Too complex / multi-semicolon academic structure" };
   }
 
   // 2. Strict non-Latin script rejection:
@@ -740,24 +512,35 @@ function validateEnglishQuotation(text) {
 /**
  * AI-Powered Attribution & Quality Verification Guard
  * Verifies that the candidate quote is 100% English, an authentic quote (not metadata/summary),
- * and not a false attribution.
+ * and not a false historical attribution. Supports verified Anime/Manga character quotes too.
  */
-async function verifyQuoteWithAI(quoteText, authorName) {
+async function verifyQuoteWithAI(quoteText, authorName, sourceSite = "", citation = "") {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
     return { approved: true, reason: "Local validation passed" };
   }
 
+  const isAnimeOrFiction =
+    sourceSite === "Animechan" ||
+    (citation && /anime|manga/i.test(citation)) ||
+    /\((naruto|bleach|one piece|jujutsu|attack on titan|death note|vinland|code geass|berserk|fairy tail|dragon ball|fullmetal)/i.test(authorName);
+
   try {
     const prompt = `Evaluate whether this candidate text is a legitimate English quotation suitable for publishing.
 
 Candidate Author: ${authorName}
+Source Website: ${sourceSite || "Unknown"}
+Citation / Context: ${citation || "None"}
 Candidate Text: "${quoteText}"
 
 STRICT EVALUATION CRITERIA:
-1. Is the text written 100% entirely in the English language? (REJECT if Greek, Chinese, Latin, French, transliterated, or mixed-language).
-2. Is the text an ACTUAL philosophical or meaningful quotation? (REJECT if it is a webpage title, book description, editorial comment, URL, citation, bibliography, or footnote).
-3. Is it a complete, coherent sentence/thought? (REJECT if truncated fragment).
+1. Is the text written 100% entirely in the English language? (REJECT if Greek, Chinese, Latin, Japanese, French, transliterated, or mixed-language).
+2. SIMPLE GLOBAL ENGLISH CHECK (CRITICAL): Is the quote written in CLEAR, SIMPLE, MODERN ENGLISH that an everyday audience in India and worldwide can read and understand immediately in 2-3 seconds? (REJECT difficult academic/archaic vocabulary such as "superfluous", "avarice", "hubris", "baseness", "vicissitude", "ignoble", "rapidity", "esteem", "obligations", old Victorian phrasing, or confusing complex sentences).
+3. Is the text an ACTUAL meaningful quotation (philosophical, motivational, strategic, psychological, literary, or anime/manga character wisdom)? (REJECT if it is a webpage title, book description, editorial comment, URL, bibliography, or footnote).
+4. Is it a complete, coherent sentence/thought? (REJECT if truncated fragment or casual filler dialogue like "Let's go eat ramen!").
+${isAnimeOrFiction
+  ? "5. Note: This candidate is from an Anime/Manga quote source; fictional character attributions are VALID as long as the quote itself is meaningful, simple, and clear in English."
+  : "5. Reject obvious historical misattributions where a modern internet quote is falsely credited to an ancient figure."}
 
 Respond ONLY with valid JSON:
 {
@@ -947,28 +730,319 @@ async function fetchWikiquoteByTopic(themeName) {
 }
 
 /**
- * Searches Goodreads Quotes public tag archive with English validation
+ * Searches Wikiquote search API dynamically to discover new authors & pages beyond AUTHOR_REGISTRY
+ */
+async function fetchWikiquoteDynamicSearch(themeName) {
+  try {
+    const searchRes = await axios.get("https://en.wikiquote.org/w/api.php", {
+      params: {
+        action: "query",
+        list: "search",
+        srsearch: themeName,
+        srnamespace: 0,
+        srlimit: 6,
+        format: "json",
+      },
+      headers: {
+        "User-Agent": "EverytimeWinningResearchEngine/2.0 (contact@everytimewinning.com)",
+      },
+      timeout: 8000,
+    });
+
+    const hits = (searchRes.data && searchRes.data.query && searchRes.data.query.search) || [];
+    const candidatesHits = hits.filter(
+      (h) => h.title && !h.title.includes(":") && !h.title.toLowerCase().includes("list of")
+    );
+    if (candidatesHits.length === 0) return [];
+
+    // Pick 1 discovered page randomly to expand author variety over time
+    const chosen = candidatesHits[Math.floor(Math.random() * candidatesHits.length)];
+    const pageTitle = chosen.title.replace(/\s+/g, "_");
+    console.log(`[Research] 🧭 Discovered dynamic Wikiquote page: ${chosen.title}`);
+
+    return await fetchWikiquoteByAuthor({
+      name: chosen.title,
+      wiki: pageTitle,
+      themes: [themeName],
+    });
+  } catch (err) {
+    console.warn(`[Research] Dynamic Wikiquote search failed for '${themeName}':`, err.message);
+    return [];
+  }
+}
+
+/**
+ * Searches Animechan API (https://api.animechan.io) for real English Anime character quotes
+ */
+async function fetchAnimechanQuotes(themeName) {
+  const candidates = [];
+  const urls = [
+    "https://api.animechan.io/v1/quotes/random",
+    "https://api.animechan.io/v1/quotes/random",
+    "https://api.animechan.io/v1/quotes/random",
+    "https://api.animechan.io/v1/quotes",
+  ];
+
+  const settled = await Promise.allSettled(
+    urls.map((u) =>
+      axios.get(u, {
+        headers: { "User-Agent": "EverytimeWinningResearchEngine/2.0" },
+        timeout: 7000,
+      })
+    )
+  );
+
+  for (const res of settled) {
+    if (res.status !== "fulfilled" || !res.value || !res.value.data) continue;
+    const payload = res.value.data.data;
+    const items = Array.isArray(payload) ? payload : payload ? [payload] : [];
+
+    for (const item of items) {
+      if (!item || !item.content || !item.character || !item.character.name) continue;
+      const validation = validateEnglishQuotation(item.content);
+      if (!validation.valid) continue;
+
+      const animeName = item.anime && item.anime.name ? item.anime.name.trim() : "Anime";
+      const charName = item.character.name.trim();
+      candidates.push({
+        text: validation.text,
+        author: `${charName} (${animeName})`,
+        citation: `Anime: ${animeName}`,
+        theme: themeName,
+        sourceSite: "Animechan",
+        sourceUrl: "https://animechan.io",
+      });
+    }
+  }
+
+  return candidates;
+}
+
+/**
+ * Searches Stoic Quote API (https://stoic.tekloon.net/stoic-quote)
+ */
+async function fetchStoicApiQuotes(themeName) {
+  const candidates = [];
+  const settled = await Promise.allSettled(
+    [1, 2, 3].map(() =>
+      axios.get("https://stoic.tekloon.net/stoic-quote", {
+        headers: { "User-Agent": "EverytimeWinningResearchEngine/2.0" },
+        timeout: 6000,
+      })
+    )
+  );
+
+  for (const res of settled) {
+    if (res.status !== "fulfilled") continue;
+    const item = res.value && res.value.data && res.value.data.data;
+    if (!item || !item.quote || !item.author) continue;
+
+    const validation = validateEnglishQuotation(item.quote);
+    if (!validation.valid) continue;
+
+    candidates.push({
+      text: validation.text,
+      author: item.author.trim(),
+      citation: "Stoic & Strategy Archive",
+      theme: themeName,
+      sourceSite: "Stoic Quote API",
+      sourceUrl: "https://stoic.tekloon.net/stoic-quote",
+    });
+  }
+  return candidates;
+}
+
+/**
+ * Searches DummyJSON Quotes API (https://dummyjson.com/quotes/random/12)
+ */
+async function fetchDummyJsonQuotes(themeName) {
+  try {
+    const res = await axios.get("https://dummyjson.com/quotes/random/12", {
+      headers: { "User-Agent": "EverytimeWinningResearchEngine/2.0" },
+      timeout: 7000,
+    });
+    const list = Array.isArray(res.data) ? res.data : [];
+    const candidates = [];
+
+    for (const item of list) {
+      if (!item || !item.quote || !item.author) continue;
+      const validation = validateEnglishQuotation(item.quote);
+      if (!validation.valid) continue;
+
+      candidates.push({
+        text: validation.text,
+        author: item.author.trim(),
+        citation: "DummyJSON Literary & Philosophy Collection",
+        theme: themeName,
+        sourceSite: "DummyJSON Quotes",
+        sourceUrl: "https://dummyjson.com/quotes",
+      });
+    }
+    return candidates;
+  } catch (err) {
+    console.warn("[Research] DummyJSON fetch failed:", err.message);
+    return [];
+  }
+}
+
+/**
+ * Searches FavQs Quote of the Day API (https://favqs.com/api/qotd)
+ */
+async function fetchFavQsQuotes(themeName) {
+  try {
+    const res = await axios.get("https://favqs.com/api/qotd", {
+      headers: { "User-Agent": "EverytimeWinningResearchEngine/2.0" },
+      timeout: 7000,
+    });
+    const q = res.data && res.data.quote;
+    if (!q || !q.body || !q.author) return [];
+
+    const validation = validateEnglishQuotation(q.body);
+    if (!validation.valid) return [];
+
+    return [
+      {
+        text: validation.text,
+        author: q.author.trim(),
+        citation: q.tags && q.tags.length ? `Tags: ${q.tags.join(", ")}` : "FavQs Curated Collection",
+        theme: themeName,
+        sourceSite: "FavQs",
+        sourceUrl: q.url || "https://favqs.com",
+      },
+    ];
+  } catch (err) {
+    console.warn("[Research] FavQs fetch failed:", err.message);
+    return [];
+  }
+}
+
+/**
+ * Searches Quotes.toScrape (https://quotes.toscrape.com) across pages 1..10
+ */
+async function fetchQuotesToScrape(themeName) {
+  const randomPage = Math.floor(Math.random() * 10) + 1;
+  const url = `https://quotes.toscrape.com/page/${randomPage}/`;
+
+  try {
+    const res = await axios.get(url, {
+      headers: { "User-Agent": "EverytimeWinningResearchEngine/2.0" },
+      timeout: 7000,
+    });
+    const html = res.data || "";
+    const blocks = html.split('class="quote"');
+    const candidates = [];
+
+    for (let i = 1; i < blocks.length; i++) {
+      const chunk = blocks[i];
+      const textMatch = chunk.match(/class="text"[^>]*>([\s\S]*?)<\/span>/);
+      const authorMatch = chunk.match(/class="author"[^>]*>([\s\S]*?)<\/small>/);
+      if (!textMatch || !authorMatch) continue;
+
+      const cleanText = textMatch[1]
+        .replace(/&ldquo;|&rdquo;|“|”/g, "")
+        .replace(/&#39;/g, "'")
+        .replace(/&quot;/g, '"')
+        .replace(/&amp;/g, "&")
+        .replace(/\s+/g, " ")
+        .trim();
+
+      const validation = validateEnglishQuotation(cleanText);
+      if (!validation.valid) continue;
+
+      const author = authorMatch[1].trim();
+      if (author && author.length >= 2) {
+        candidates.push({
+          text: validation.text,
+          author,
+          citation: "Quotes Archive",
+          theme: themeName,
+          sourceSite: "Quotes.toScrape",
+          sourceUrl: url,
+        });
+      }
+    }
+    return candidates;
+  } catch (err) {
+    console.warn("[Research] Quotes.toScrape fetch failed:", err.message);
+    return [];
+  }
+}
+
+/**
+ * Searches Goodreads Quotes public tag archive with pagination and English validation
+ * Covers all 50+ categories including Anime, Manga, Dark Psychology, Mindset & Philosophy.
  */
 async function fetchGoodreadsQuotes(themeName) {
   const tagMap = {
-    "Stoicism": "stoicism",
-    "Philosophy": "philosophy",
-    "Human nature": "human-nature",
-    "Discipline": "discipline",
-    "Power and influence": "power",
-    "Loneliness and sadness": "solitude",
+    // Anime & Warrior
+    "Anime wisdom & mindset": "anime",
+    "Anime pain, loss & growth": "manga",
+    "Anime villains & harsh truth": "anime",
     "Warrior mindset": "warrior",
+    "Samurai & bushido code": "samurai",
+    "Lone wolf & solitude": "solitude",
+
+    // Dark Psychology & Power
+    "Dark psychology": "psychology",
+    "Manipulation & human behavior": "manipulation",
+    "Power and influence": "power",
+    "Silence & observation": "silence",
+    "Emotional mastery & detachment": "self-control",
+    "Trust, loyalty & betrayal": "trust",
+    "Respect & boundaries": "self-respect",
+    "Ego & humility": "ego",
+    "Betrayal": "betrayal",
+
+    // Stoicism, Discipline & Mindset
+    "Stoicism": "stoicism",
+    "Discipline": "discipline",
+    "Self-control": "self-control",
+    "Consistency & hard work": "hard-work",
+    "Focus & obsession": "focus",
+    "Mental toughness": "mindset",
     "Resilience": "resilience",
-    "Courage": "courage",
-    "Freedom": "freedom",
+    "Overcoming failure": "failure",
+    "Comfort zone & growth": "growth",
+    "Confidence & self-worth": "confidence",
+
+    // Success, Wealth & Leadership
+    "Success and failure": "success",
+    "Money and ambition": "ambition",
+    "Wealth & financial wisdom": "wealth",
+    "Kings and empires": "leadership",
+    "Great leaders & conquerors": "leadership",
+    "Political philosophy": "politics",
+    "Strategy & war": "war",
+    "Legacy & purpose": "purpose",
+
+    // Deep Philosophy, Pain & Life
+    "Philosophy": "philosophy",
+    "Ancient wisdom": "wisdom",
+    "Eastern & Zen wisdom": "zen",
+    "Monk & spiritual wisdom": "buddhism",
+    "Human nature": "human-nature",
     "Life lessons": "life-lessons",
+    "Harsh truths & reality": "truth",
+    "Loneliness and sadness": "loneliness",
+    "Pain, healing & strength": "pain",
+    "Heartbreak & letting go": "heartbreak",
+    "Love and heartbreak": "love",
+    "Karma & destiny": "karma",
+    "Death and time": "death",
+    "Patience & timing": "patience",
+    "Nature": "nature",
+    "Freedom": "freedom",
+    "Fear": "fear",
+    "Courage": "courage",
+    "Weakness and strength": "strength",
   };
 
   const tag = tagMap[themeName] || "philosophy";
-  const url = `https://www.goodreads.com/quotes/tag/${encodeURIComponent(tag)}`;
+  const randomPage = Math.floor(Math.random() * 5) + 1;
+  const url = `https://www.goodreads.com/quotes/tag/${encodeURIComponent(tag)}?page=${randomPage}`;
 
   try {
-    const response = await axios.get(url, {
+    let response = await axios.get(url, {
       headers: {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
         Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
@@ -976,11 +1050,22 @@ async function fetchGoodreadsQuotes(themeName) {
       timeout: 8000,
     });
 
+    // Fallback to page 1 if sparse tag has fewer pages
+    if ((!response.data || !response.data.includes('class="quoteText">')) && randomPage > 1) {
+      response = await axios.get(`https://www.goodreads.com/quotes/tag/${encodeURIComponent(tag)}`, {
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+          Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        },
+        timeout: 8000,
+      });
+    }
+
     const html = response.data || "";
     const blocks = html.split('class="quoteText">');
     const candidates = [];
 
-    for (let i = 1; i < blocks.length && candidates.length < 10; i++) {
+    for (let i = 1; i < blocks.length && candidates.length < 15; i++) {
       const chunk = blocks[i].split("</div>")[0];
       const ldquoIdx = chunk.indexOf("&ldquo;");
       const rdquoIdx = chunk.indexOf("&rdquo;");
@@ -1035,7 +1120,7 @@ async function fetchGoodreadsQuotes(themeName) {
  */
 function pickNextResearchTheme() {
   const posts = storage.getAllPosts();
-  const recentThemes = posts.slice(-10).map((p) => p.theme || "");
+  const recentThemes = posts.slice(-15).map((p) => p.theme || "");
 
   const available = RESEARCH_THEMES.filter((t) => !recentThemes.includes(t));
   if (available.length > 0) {
@@ -1046,89 +1131,124 @@ function pickNextResearchTheme() {
 
 /**
  * Main Discovery & Verification Pipeline
- * Automatically searches permitted internet sources (Wikiquote, Goodreads, Canonical Archives),
- * enforces 100% English language validation, verifies attribution, runs permanent duplicate detection
- * across ALL posts and quotes, and returns only genuine verified English quotes.
+ * Searches 7 permitted internet sources in parallel:
+ *   1. Wikiquote (Curated Authors + Topic Anthologies + Dynamic Search)
+ *   2. Goodreads (50+ Paginated Tag Archives including Anime & Manga)
+ *   3. Animechan (Dedicated Anime Character Quotes API)
+ *   4. Stoic Quote API (Stoic & Strategy Quotes)
+ *   5. DummyJSON Quotes (Literary & Philosophical Quotes)
+ *   6. FavQs QOTD (Curated Quotes of the Day)
+ *   7. Quotes.toScrape (Open Literary Archive)
+ *   + Canonical Public-Domain Primary Archive
  *
  * @param {string} [requestedTheme] - Optional theme override
  * @returns {Promise<{ quote: string, author: string, theme: string, quoteRecord: object, researchMeta: object }>}
  */
 async function findAndVerifyResearchQuote(requestedTheme = null) {
   const theme = requestedTheme || pickNextResearchTheme();
-  console.log(`[Research] 🔍 Beginning quote research for theme: '${theme}'...`);
+  const isAnimeTheme = theme.toLowerCase().includes("anime");
+  console.log(`[Research] 🔍 Beginning multi-site research for category: '${theme}'...`);
 
-  // Step 1: Collect candidates from multiple sources
   const pool = [];
+  const fetchTasks = [];
 
-  // Source A: Canonical primary-source archive (matching theme or broad wisdom)
-  const canonicalMatches = CANONICAL_PRIMARY_ARCHIVE.filter(
-    (c) => c.theme.toLowerCase() === theme.toLowerCase() || Math.random() < 0.25
-  );
-  pool.push(...canonicalMatches);
+  if (isAnimeTheme) {
+    // Dedicated Anime Quote Pipeline: Animechan API + Goodreads Anime/Manga tags
+    console.log(`[Research] 🎌 Searching Animechan API & Goodreads Anime/Manga archives...`);
+    fetchTasks.push(
+      fetchAnimechanQuotes(theme),
+      fetchGoodreadsQuotes(theme),
+      fetchGoodreadsQuotes("Anime pain, loss & growth")
+    );
+  } else {
+    // Source A: Canonical primary-source archive
+    const canonicalMatches = CANONICAL_PRIMARY_ARCHIVE.filter(
+      (c) => c.theme.toLowerCase() === theme.toLowerCase() || Math.random() < 0.2
+    );
+    pool.push(...canonicalMatches);
 
-  // Source B: Wikiquote Author Pages matching the theme
-  const matchingAuthors = AUTHOR_REGISTRY.filter((a) =>
-    a.themes.some((t) => t.toLowerCase().includes(theme.toLowerCase()))
-  );
-  const selectedAuthors =
-    matchingAuthors.length >= 2
-      ? matchingAuthors.sort(() => 0.5 - Math.random()).slice(0, 2)
-      : AUTHOR_REGISTRY.sort(() => 0.5 - Math.random()).slice(0, 2);
+    // Source B: Wikiquote Author Pages matching the theme
+    const matchingAuthors = AUTHOR_REGISTRY.filter((a) =>
+      a.themes.some((t) => t.toLowerCase().includes(theme.toLowerCase()))
+    );
+    const authorPoolCopy = matchingAuthors.length >= 2 ? [...matchingAuthors] : [...AUTHOR_REGISTRY];
+    const selectedAuthors = authorPoolCopy.sort(() => 0.5 - Math.random()).slice(0, 2);
 
-  for (const authorObj of selectedAuthors) {
-    console.log(`[Research] 🌐 Searching Wikiquote for: ${authorObj.name}...`);
-    const wikiQuotes = await fetchWikiquoteByAuthor(authorObj);
-    pool.push(...wikiQuotes);
+    console.log(`[Research] 🌐 Searching Wikiquote, Goodreads, Stoic API, DummyJSON, FavQs & Quotes.toScrape...`);
+    fetchTasks.push(
+      ...selectedAuthors.map((authorObj) =>
+        fetchWikiquoteByAuthor({ ...authorObj, themes: [theme, ...authorObj.themes] })
+      ),
+      fetchWikiquoteByTopic(theme),
+      fetchWikiquoteDynamicSearch(theme),
+      fetchGoodreadsQuotes(theme),
+      fetchStoicApiQuotes(theme),
+      fetchDummyJsonQuotes(theme),
+      fetchFavQsQuotes(theme),
+      fetchQuotesToScrape(theme)
+    );
+
+    // Also include occasional Anime wisdom on Warrior / Pain / Mindset themes
+    if (/warrior|samurai|pain|loneliness|lone wolf|betrayal|mental/i.test(theme)) {
+      fetchTasks.push(fetchAnimechanQuotes(theme));
+    }
   }
 
-  // Source C: Wikiquote Topic Page
-  console.log(`[Research] 🌐 Searching Wikiquote topic anthology for: '${theme}'...`);
-  const topicQuotes = await fetchWikiquoteByTopic(theme);
-  pool.push(...topicQuotes);
+  const settled = await Promise.allSettled(fetchTasks);
+  for (const res of settled) {
+    if (res.status === "fulfilled" && Array.isArray(res.value)) {
+      pool.push(...res.value);
+    }
+  }
 
-  // Source D: Goodreads Quotes
-  console.log(`[Research] 🌐 Searching Goodreads tag archive for: '${theme}'...`);
-  const goodreadsQuotes = await fetchGoodreadsQuotes(theme);
-  pool.push(...goodreadsQuotes);
-
-  console.log(`[Research] 📊 Collected ${pool.length} candidate quotes from permitted sources.`);
+  console.log(`[Research] 📊 Collected ${pool.length} candidate quotes across permitted sources.`);
 
   if (pool.length === 0) {
     throw new Error(`No research quotes could be retrieved from internet sources for theme '${theme}'.`);
   }
 
-  // Shuffle candidates to avoid selection bias
+  // Shuffle candidates to avoid source bias
   pool.sort(() => 0.5 - Math.random());
 
-  // Step 2: Iterate candidates through Multi-Layered Validation
+  // Iterate candidates through Multi-Layered Validation (Local first -> AI -> Embeddings)
   let selectedCandidate = null;
   let candidateEmbedding = null;
+  const allQuotesSnapshot = storage.getAllQuotes();
 
   for (let idx = 0; idx < pool.length; idx++) {
     const candidate = pool[idx];
 
-    // Layer 1: Strict Local Validation (100% English, no URLs, no metadata, no non-Latin script)
+    // Layer 1: Strict Local English & Anti-Metadata Check
     const localVal = validateEnglishQuotation(candidate.text);
     if (!localVal.valid) {
-      console.log(`[Research] ❌ Candidate #${idx + 1} (${candidate.author}) rejected locally: ${localVal.reason}`);
       continue;
     }
     candidate.text = localVal.text;
 
-    // Layer 2: AI-Powered Attribution & Quality Verification Guard
-    const aiVal = await verifyQuoteWithAI(candidate.text, candidate.author);
+    // Layer 2: Fast Local Duplicate Check BEFORE OpenAI calls
+    const fastDupCheck = quoteService.checkLocalUniqueness(candidate.text, allQuotesSnapshot);
+    if (!fastDupCheck.isUnique) {
+      continue;
+    }
+
+    // Layer 3: AI-Powered Attribution & Quality Verification Guard
+    const aiVal = await verifyQuoteWithAI(
+      candidate.text,
+      candidate.author,
+      candidate.sourceSite,
+      candidate.work || candidate.citation
+    );
     if (!aiVal.approved) {
       console.log(`[Research] ❌ Candidate #${idx + 1} (${candidate.author}) rejected by AI Guard: ${aiVal.reason}`);
       continue;
     }
 
-    // Layer 3: Permanent Duplicate Check against entire database (automatic, AI, and manual)
+    // Layer 4: Full Semantic Cosine Embedding Check across entire history
     const uniqueness = await quoteService.checkUniqueness(candidate.text);
     if (!uniqueness.isUnique) {
       console.log(
-        `[Research] ⚠️ Candidate #${idx + 1} rejected as duplicate (${uniqueness.rejectionReason}). Matched #${uniqueness.matchedQuoteId}`
+        `[Research] ⚠️ Candidate #${idx + 1} rejected as semantic duplicate (${uniqueness.rejectionReason}). Matched #${uniqueness.matchedQuoteId}`
       );
-      // Log rejected duplicate to storage for audit trail
       storage.addQuote({
         text: candidate.text,
         author: candidate.author,
@@ -1144,7 +1264,6 @@ async function findAndVerifyResearchQuote(requestedTheme = null) {
       continue;
     }
 
-    // Candidate passed all checks!
     selectedCandidate = candidate;
     candidateEmbedding = uniqueness.embedding;
     break;

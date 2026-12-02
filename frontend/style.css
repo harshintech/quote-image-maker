@@ -470,6 +470,13 @@ h4 {
   background-color: #e5e5e5 !important;
 }
 
+.action-btn-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+}
+
 .btn-secondary {
   background-color: var(--bg-tertiary) !important;
   border: 1px solid var(--border-strong) !important;
